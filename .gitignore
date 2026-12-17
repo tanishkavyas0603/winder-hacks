@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*.venv/
+.venv/
+venv/
+*.db
+*.db-wal
+*.db-shm
+backend/data/
+backend/tmp/
+
+# Env
+.env
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+.vite/
