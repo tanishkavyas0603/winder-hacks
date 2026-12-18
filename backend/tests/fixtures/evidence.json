@@ -1,0 +1,92 @@
+{
+  "fixture_type": "synthetic_aligned_evidence",
+  "schema_version": 1,
+  "job_id": "job-fixture-01",
+  "evidence_segments": [
+    {
+      "segment_id": "seg-01",
+      "job_id": "job-fixture-01",
+      "start_time": 2.0,
+      "end_time": 8.0,
+      "transcript": "Kadhai garam ho gayi hai, ab isme ghee daalenge.",
+      "visual_description": "One visible spoonful of melted ghee poured into heated kadhai; exact gram weight unconfirmed.",
+      "action": "add_ingredient",
+      "ingredient": "ghee",
+      "frame_keys": [
+        "frames/job-fixture-01/frame_001_6000ms.jpg",
+        "frames/job-fixture-01/frame_002_7500ms.jpg"
+      ],
+      "source_type": "fused",
+      "quantity_status": "observed",
+      "alignment_score": 0.84,
+      "evidence_version": 1
+    },
+    {
+      "segment_id": "seg-02",
+      "job_id": "job-fixture-01",
+      "start_time": 14.5,
+      "end_time": 17.0,
+      "transcript": null,
+      "visual_description": "Cook briefly holds palm above pan surface with no spoken narration.",
+      "action": "gesture_heat_check",
+      "ingredient": null,
+      "frame_keys": [
+        "frames/job-fixture-01/frame_003_15500ms.jpg"
+      ],
+      "source_type": "visual",
+      "quantity_status": "unknown",
+      "alignment_score": null,
+      "evidence_version": 1
+    },
+    {
+      "segment_id": "seg-03",
+      "job_id": "job-fixture-01",
+      "start_time": 17.5,
+      "end_time": 25.0,
+      "transcript": "Gajar humne daal di hai, ab medium flame pe bhun lo.",
+      "visual_description": "Bowl of finely grated red carrots tipped into pan before spoken confirmation.",
+      "action": "add_ingredient",
+      "ingredient": "carrots",
+      "frame_keys": [
+        "frames/job-fixture-01/frame_004_18000ms.jpg",
+        "frames/job-fixture-01/frame_005_19500ms.jpg"
+      ],
+      "source_type": "fused",
+      "quantity_status": "unknown",
+      "alignment_score": 0.88,
+      "evidence_version": 1
+    },
+    {
+      "segment_id": "seg-04",
+      "job_id": "job-fixture-01",
+      "start_time": 34.0,
+      "end_time": 40.0,
+      "transcript": "Dhyan rakhen ki kadhai bhaari tale ki ho taaki jale na.",
+      "visual_description": null,
+      "action": null,
+      "ingredient": null,
+      "frame_keys": [],
+      "source_type": "audio",
+      "quantity_status": "unknown",
+      "alignment_score": null,
+      "evidence_version": 1
+    },
+    {
+      "segment_id": "seg-05",
+      "job_id": "job-fixture-01",
+      "start_time": 44.0,
+      "end_time": 50.0,
+      "transcript": null,
+      "visual_description": "Carrots turn glossy tangerine-orange and shrink; visual-only cue.",
+      "action": "color_texture_change",
+      "ingredient": "carrots",
+      "frame_keys": [
+        "frames/job-fixture-01/frame_006_47000ms.jpg"
+      ],
+      "source_type": "visual",
+      "quantity_status": "unknown",
+      "alignment_score": null,
+      "evidence_version": 1
+    }
+  ]
+}
