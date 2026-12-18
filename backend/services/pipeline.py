@@ -13,8 +13,11 @@ from db import (
 )
 from schemas import EvidenceSegment, JobStatus, TranscriptSegment, VisualEventInput
 from services.alignment_service import align_multimodal_evidence
+from services.embedding_service import EmbeddingProvider
+from services.indexing_service import IndexingResult, index_job_evidence
 from services.s3_service import ensure_s3_object_exists
 from services.transcribe_service import transcribe_video
+from services.vector_store import QdrantEvidenceStore
 from services.video_service import extract_and_upload_keyframes
 
 logger = logging.getLogger(__name__)
@@ -35,6 +38,22 @@ def run_evidence_alignment_stage(
     )
     save_evidence_segments(job_id, evidence)
     return evidence
+
+
+def run_evidence_indexing_stage(
+    job_id: str,
+    provider: EmbeddingProvider | None = None,
+    store: QdrantEvidenceStore | None = None,
+) -> IndexingResult:
+    """Index persisted SQLite evidence for job_id into Qdrant without altering SQLite on failure."""
+    result = index_job_evidence(job_id=job_id, provider=provider, store=store)
+    if result.status == "failed":
+        logger.warning(
+            "Qdrant indexing did not succeed for job_id=%s: %s",
+            job_id,
+            result.error_message,
+        )
+    return result
 
 
 def run_processing_pipeline(job_id: str) -> None:
@@ -79,6 +98,8 @@ def run_processing_pipeline(job_id: str) -> None:
 
         # Persist audio-only evidence now; SS-03 visual events will plug in here once merged.
         run_evidence_alignment_stage(job_id=job_id, segments=segments, visual_events=None)
+        if settings.qdrant_url and settings.aws_configured():
+            run_evidence_indexing_stage(job_id=job_id)
 
         update_job_status(
             job_id=job_id,

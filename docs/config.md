@@ -20,12 +20,15 @@
 | `TEMP_DIR` | `backend/tmp` (temporary video/frame extraction folder) | Local default |
 | `FRONTEND_ORIGIN` | `http://localhost:5173` (allowed CORS origin) | Local default |
 
-### Proposed Additions for Phases 3–4 (Jointly Confirmed Before SS-05)
-| Variable Name | Purpose |
-|---|---|
-| `EMBEDDING_MODEL_ID` | Bedrock text embedding model ID (e.g., Titan Text Embeddings V2 candidate) |
-| `QDRANT_URL` | Local/private Qdrant endpoint (e.g., `http://127.0.0.1:6333`) |
-| `QDRANT_COLLECTION` | Versioned Qdrant collection name tied to embedding dimension |
+### Embeddings & Qdrant (SS-05)
+| Variable Name | Default / Purpose | Verified on AWS (Tanishka) |
+|---|---|---|
+| `EMBEDDING_MODEL_ID` | `amazon.titan-embed-text-v2:0` (Bedrock text embedding model ID) | Pending Tanishka |
+| `EMBEDDING_DIMENSIONS` | `1024` (vector dimension matching collection config) | Local default |
+| `QDRANT_URL` | `http://127.0.0.1:6333` (local/private Qdrant endpoint) | Local Docker default |
+| `QDRANT_API_KEY` | Optional Qdrant API key (blank for local localhost Docker) | Local default |
+| `QDRANT_COLLECTION_NAME` | `snow_sage_evidence_v1_1024` (versioned collection tied to model/dimension) | Local default |
+| `RETRIEVAL_TOP_K` | `5` (default semantic search result count) | Local default |
 
 ---
 
@@ -43,6 +46,11 @@ npm run build
 npm run dev
 ```
 
-- **Local UI:** `http://localhost:5173`
+### Local Qdrant Vector Database (from repo root)
+```powershell
+docker compose up -d qdrant
+```
+- Bound to `127.0.0.1:6333` (HTTP) and `127.0.0.1:6334` (gRPC) using pinned `qdrant/qdrant:v1.13.4` and persistent volume `qdrant_storage`.
+- Automated tests use `QdrantClient(":memory:")` + `DeterministicTestEmbeddingProvider` (no AWS or Docker required).
 - **Backend Health:** `http://127.0.0.1:8000/api/health`
 - **Swagger Docs:** `http://127.0.0.1:8000/docs`
