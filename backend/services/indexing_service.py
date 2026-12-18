@@ -12,6 +12,7 @@ from services.embedding_service import (
     EmbeddingProvider,
     EmbeddingValidationError,
     build_evidence_text,
+    compute_evidence_fingerprint,
 )
 from services.vector_store import (
     CollectionConfigMismatchError,
@@ -198,6 +199,10 @@ def search_job_evidence_segments(
             # Reject stale or missing SQLite records
             continue
         seg = sqlite_by_id[seg_id]
+        indexed_hash = payload.get("content_hash")
+        if indexed_hash and indexed_hash != compute_evidence_fingerprint(seg):
+            # Reject stale Qdrant vectors whose underlying SQLite evidence changed
+            continue
         results.append(
             SearchResultItem(
                 segment_id=seg.segment_id,

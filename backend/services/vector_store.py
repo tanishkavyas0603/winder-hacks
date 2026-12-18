@@ -16,7 +16,10 @@ from qdrant_client.models import (
 
 from config import get_settings
 from schemas import EvidenceSegment
-from services.embedding_service import validate_embedding_vector
+from services.embedding_service import (
+    compute_evidence_fingerprint,
+    validate_embedding_vector,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -189,6 +192,7 @@ class QdrantEvidenceStore:
                 "frame_keys": list(seg.frame_keys),
                 "evidence_version": seg.evidence_version,
                 "embedding_model": embedding_model,
+                "content_hash": compute_evidence_fingerprint(seg),
             }
             points.append(
                 PointStruct(

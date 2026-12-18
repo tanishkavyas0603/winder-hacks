@@ -472,7 +472,9 @@ def test_bedrock_throttling_timeout_and_missing_credentials(rag_env):
             no_cred_gen.generate("Ghee?", [], {}, None)
 
 
-def test_ask_endpoint_frontend_contract_shape(rag_env):
+def test_ask_endpoint_frontend_contract_shape(rag_env, monkeypatch):
+    monkeypatch.setenv("RAG_MODE", "baseline")
+    get_settings.cache_clear()
     provider, store, _ = rag_env
     _seed_ready_job(
         "job-api-1",

@@ -60,6 +60,12 @@ def build_evidence_text(segment: EvidenceSegment) -> str:
     return "\n".join(lines)
 
 
+def compute_evidence_fingerprint(segment: EvidenceSegment) -> str:
+    """Compute a deterministic SHA-256 fingerprint of an EvidenceSegment's content."""
+    material = f"v{segment.evidence_version}:{build_evidence_text(segment)}"
+    return hashlib.sha256(material.encode("utf-8")).hexdigest()
+
+
 def validate_embedding_vector(vector: Any, expected_dimensions: int) -> list[float]:
     """Validate embedding response shape, dimension count, and finite numeric values."""
     if not isinstance(vector, list) or not vector:

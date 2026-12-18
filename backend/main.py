@@ -7,6 +7,7 @@ from pathlib import Path
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 
+from agents.chat_agent import answer_job_question_agentic
 from config import get_settings
 from db import (
     create_job,
@@ -236,8 +237,15 @@ def get_job_evidence(job_id: str):
 
 @app.post("/api/jobs/{job_id}/ask", response_model=AskQuestionResponse)
 def ask_job(job_id: str, payload: AskQuestionRequest):
+    cfg = get_settings()
     try:
-        return answer_job_question(
+        if cfg.rag_mode == "baseline" or not cfg.enable_chat_agent:
+            return answer_job_question(
+                job_id=job_id,
+                question=payload.question,
+                current_time=payload.current_time,
+            )
+        return answer_job_question_agentic(
             job_id=job_id,
             question=payload.question,
             current_time=payload.current_time,
