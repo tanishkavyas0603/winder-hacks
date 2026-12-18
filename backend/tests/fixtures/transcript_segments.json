@@ -1,0 +1,34 @@
+[
+  {
+    "segment_index": 0,
+    "start_time": 1.0,
+    "end_time": 3.95,
+    "transcript_text": "Kadhai garam karke thoda sa ghee daal do.",
+    "language_code": "hi-IN",
+    "matched_keywords": ["daal", "ghee", "thoda"]
+  },
+  {
+    "segment_index": 1,
+    "start_time": 5.4,
+    "end_time": 9.95,
+    "transcript_text": "Phir ek kilo laal gajar bhuno jab tak rang badal na jaye.",
+    "language_code": "hi-IN",
+    "matched_keywords": ["bhun", "rang"]
+  },
+  {
+    "segment_index": 2,
+    "start_time": 12.0,
+    "end_time": 16.5,
+    "transcript_text": "Ab andaaz se cheeni daal ke dheemi aanch pe pakne do.",
+    "language_code": "hi-IN",
+    "matched_keywords": ["daal", "pak"]
+  },
+  {
+    "segment_index": 3,
+    "start_time": 24.0,
+    "end_time": 27.5,
+    "transcript_text": "Chutki bhar elaichi powder daal do, bas ready hai.",
+    "language_code": "hi-IN",
+    "matched_keywords": ["daal"]
+  }
+]

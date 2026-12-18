@@ -1,0 +1,36 @@
+{
+  "jobName": "synthetic-snow-sage-gajar-halwa",
+  "status": "COMPLETED",
+  "results": {
+    "language_code": "hi-IN",
+    "transcripts": [
+      {
+        "transcript": "Kadhai garam karke thoda sa ghee daal do. Phir ek kilo laal gajar bhuno jab tak rang badal na jaye."
+      }
+    ],
+    "items": [
+      {"type": "pronunciation", "start_time": "1.0", "end_time": "1.45", "alternatives": [{"content": "Kadhai"}]},
+      {"type": "pronunciation", "start_time": "1.5", "end_time": "1.85", "alternatives": [{"content": "garam"}]},
+      {"type": "pronunciation", "start_time": "1.9", "end_time": "2.25", "alternatives": [{"content": "karke"}]},
+      {"type": "pronunciation", "start_time": "2.3", "end_time": "2.65", "alternatives": [{"content": "thoda"}]},
+      {"type": "pronunciation", "start_time": "2.7", "end_time": "2.9", "alternatives": [{"content": "sa"}]},
+      {"type": "pronunciation", "start_time": "2.95", "end_time": "3.3", "alternatives": [{"content": "ghee"}]},
+      {"type": "pronunciation", "start_time": "3.35", "end_time": "3.65", "alternatives": [{"content": "daal"}]},
+      {"type": "pronunciation", "start_time": "3.7", "end_time": "3.95", "alternatives": [{"content": "do"}]},
+      {"type": "punctuation", "alternatives": [{"content": "."}]},
+      {"type": "pronunciation", "start_time": "5.4", "end_time": "5.75", "alternatives": [{"content": "Phir"}]},
+      {"type": "pronunciation", "start_time": "5.8", "end_time": "6.05", "alternatives": [{"content": "ek"}]},
+      {"type": "pronunciation", "start_time": "6.1", "end_time": "6.45", "alternatives": [{"content": "kilo"}]},
+      {"type": "pronunciation", "start_time": "6.5", "end_time": "6.85", "alternatives": [{"content": "laal"}]},
+      {"type": "pronunciation", "start_time": "6.9", "end_time": "7.3", "alternatives": [{"content": "gajar"}]},
+      {"type": "pronunciation", "start_time": "7.35", "end_time": "7.8", "alternatives": [{"content": "bhuno"}]},
+      {"type": "pronunciation", "start_time": "7.85", "end_time": "8.1", "alternatives": [{"content": "jab"}]},
+      {"type": "pronunciation", "start_time": "8.15", "end_time": "8.4", "alternatives": [{"content": "tak"}]},
+      {"type": "pronunciation", "start_time": "8.45", "end_time": "8.8", "alternatives": [{"content": "rang"}]},
+      {"type": "pronunciation", "start_time": "8.85", "end_time": "9.25", "alternatives": [{"content": "badal"}]},
+      {"type": "pronunciation", "start_time": "9.3", "end_time": "9.55", "alternatives": [{"content": "na"}]},
+      {"type": "pronunciation", "start_time": "9.6", "end_time": "9.95", "alternatives": [{"content": "jaye"}]},
+      {"type": "punctuation", "alternatives": [{"content": "."}]}
+    ]
+  }
+}

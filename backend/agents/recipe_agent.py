@@ -6,6 +6,7 @@ from typing import Any
 
 import boto3
 import httpx
+from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 from pydantic import ValidationError
 from strands import Agent, tool
@@ -14,7 +15,6 @@ from strands.models import BedrockModel
 from config import get_settings
 from db import load_keyframes, load_transcript_segments
 from schemas import RecipeOutput
-from services.s3_service import get_boto3_client
 
 logger = logging.getLogger(__name__)
 
@@ -92,7 +92,10 @@ def inspect_keyframe(frame_path_or_url: str, spoken_context: str) -> str:
             }
         )
 
-    bedrock = get_boto3_client("bedrock-runtime")
+    bedrock = settings.build_boto3_session().client(
+        "bedrock-runtime",
+        config=Config(retries={"max_attempts": 3}),
+    )
     vision_prompt = (
         "You are inspecting a frame from a home-cooking video.\n"
         f"Spoken Hinglish context at this moment: \"{spoken_context}\"\n\n"
@@ -191,14 +194,10 @@ def synthesize_recipe_with_agent(job_id: str) -> RecipeOutput:
     settings = get_settings()
     if not settings.aws_configured():
         raise RuntimeError(
-            "AWS credentials or S3_BUCKET_NAME are not configured in root .env."
+            "AWS credentials or S3_BUCKET_NAME are not configured."
         )
 
-    boto_session = boto3.Session(
-        aws_access_key_id=settings.aws_access_key_id,
-        aws_secret_access_key=settings.aws_secret_access_key,
-        region_name=settings.aws_region,
-    )
+    boto_session = settings.build_boto3_session()
     model = BedrockModel(
         boto_session=boto_session,
         model_id=settings.bedrock_model_id,
