@@ -1,5 +1,6 @@
-from pathlib import Path
 from functools import lru_cache
+from pathlib import Path
+from typing import Literal
 import boto3
 from botocore.exceptions import BotoCoreError
 from pydantic import Field
@@ -51,6 +52,26 @@ class Settings(BaseSettings):
     retrieval_top_k: int = Field(
         default=5,
         alias="RETRIEVAL_TOP_K",
+    )
+    enable_chat_agent: bool = Field(
+        default=True,
+        alias="ENABLE_CHAT_AGENT",
+    )
+    rag_mode: Literal["agentic", "baseline"] = Field(
+        default="agentic",
+        alias="RAG_MODE",
+    )
+    agent_max_tool_calls: int = Field(
+        default=6,
+        alias="AGENT_MAX_TOOL_CALLS",
+    )
+    agent_max_model_calls: int = Field(
+        default=4,
+        alias="AGENT_MAX_MODEL_CALLS",
+    )
+    agent_timeout_sec: float = Field(
+        default=25.0,
+        alias="AGENT_TIMEOUT_SEC",
     )
 
     sqlite_db_path: str = Field(

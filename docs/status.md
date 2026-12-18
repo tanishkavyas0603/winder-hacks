@@ -1,8 +1,8 @@
 # Snow Sage — Shared Project Status (`docs/status.md`)
 
-**Last Updated:** 2026-12-19 00:35 IST  
-**Base Branch / Commit:** `develop` @ `224b58b` (`Merge pull request #6 from tanishkavyas0603/feature/ss-08-tanishka-workspace`)  
-**Active Branch (Saransh):** `feature/ss-06-saransh-rag` (branched from `develop`)  
+**Last Updated:** 2026-12-19 00:45 IST  
+**Base Branch / Commit:** `develop` @ `05b3c38` (`Merge pull request #7 from tanishkavyas0603/feature/ss-06-saransh-rag`)  
+**Active Branch (Saransh):** `feature/ss-09-saransh-agent` (branched from `develop`)  
 **Remote Feature Branches Observed (`origin`):**
 - `origin/feature/ss-03-tanishka-video-vision` (`74f06a0`)
 - `origin/feature/ss-07-tanishka-winter-ui` (`afa233b`)
@@ -20,8 +20,8 @@
 | **SS-03** | 2 — Visual Intelligence & Evidence | Tanishka | **IN PROGRESS (Remote)** | Seen on `origin/feature/ss-03-tanishka-video-vision` (not yet merged to `develop`). |
 | **SS-04** | 2 — Temporal Alignment & Persistence | Saransh | **MERGED (`0530cdf`)** | Merged into `develop` via PR #2. |
 | **SS-05** | 3 — Embeddings & Qdrant | Saransh | **MERGED (`bc622f6`)** | Merged into `develop` via PR #3. |
-| **SS-06** | 4 — Multimodal RAG & Chat APIs | Saransh | **COMPLETED (Local + Qdrant In-Memory)** | Implemented `rag_service.py`, `GET /api/jobs/{id}/evidence`, `POST /api/jobs/{id}/ask`, citation validation, and `test_ss06_rag.py`. Live Bedrock/S3 multimodal execution pending Tanishka's AWS verification. |
-| **SS-09** | 5 — Strands Agent Extension | Saransh | **NEXT ELIGIBLE** | Depends on SS-06. |
+| **SS-06** | 4 — Multimodal RAG & Chat APIs | Saransh | **MERGED (`05b3c38`)** | Merged into `develop` via PR #7. |
+| **SS-09** | 5 — Strands Agent Extension | Saransh | **COMPLETED (Local + Simulated Runner)** | Implemented `chat_agent.py` (6 bounded tools, unsupported-claim guard, baseline RAG fallback), `content_hash` freshness guard, config flags, and `test_ss09_chat_agent.py`. Live Strands/Bedrock execution pending Tanishka's AWS verification. |
 | **SS-07** | 6 — Winter UI/UX | Tanishka | **IN PROGRESS (Remote)** | Seen on `origin/feature/ss-07-tanishka-winter-ui` (not yet merged to `develop`). |
 | **SS-08** | 6 — Interactive Video & Chat Workspace | Tanishka | **IN PROGRESS (Remote)** | Seen on `origin/feature/ss-08-tanishka-workspace` (not yet merged to `develop`). |
 | **SS-09** | 5 — Strands Agent Extension | Saransh | TODO | Depends on SS-06. |

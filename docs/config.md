@@ -29,6 +29,11 @@
 | `QDRANT_API_KEY` | Optional Qdrant API key (blank for local localhost Docker) | Local default |
 | `QDRANT_COLLECTION_NAME` | `snow_sage_evidence_v1_1024` (versioned collection tied to model/dimension) | Local default |
 | `RETRIEVAL_TOP_K` | `5` (default semantic search result count) | Local default |
+| `ENABLE_CHAT_AGENT` | `true` (enables SS-09 Strands chat agent on `/ask`) | Local default |
+| `RAG_MODE` | `agentic` (`agentic` or `baseline` SS-06 RAG) | Local default |
+| `AGENT_MAX_TOOL_CALLS` | `6` (maximum tool invocations per question) | Local default |
+| `AGENT_MAX_MODEL_CALLS` | `4` (maximum model/vision calls per question) | Local default |
+| `AGENT_TIMEOUT_SEC` | `25.0` (agent execution timeout in seconds) | Local default |
 
 ---
 
