@@ -34,16 +34,16 @@ const CONFIDENCE_STYLES: Record<
   { label: string; className: string }
 > = {
   high: {
-    label: "Exact",
-    className: "bg-cardamom-100 text-cardamom-600 border-cardamom-600/20",
+    label: "Confirmed",
+    className: "bg-pine/15 text-pine border-pine/30",
   },
   medium: {
-    label: "Calibrated",
-    className: "bg-saffron-100 text-saffron-500 border-saffron-400/30",
+    label: "Observed",
+    className: "bg-amber/20 text-navy border-amber/50",
   },
   low: {
-    label: "Approx.",
-    className: "bg-terracotta-100 text-terracotta-600 border-terracotta-500/30",
+    label: "Unknown / Approx.",
+    className: "bg-mist text-slate border-glacier/30",
   },
 };
 
@@ -61,7 +61,9 @@ export function RecipeView({
     recipe.steps[0]?.start_time ?? 0
   );
   const [demoPlaying, setDemoPlaying] = useState<boolean>(false);
-  const [checkedIngredients, setCheckedIngredients] = useState<Record<number, boolean>>({});
+  const [checkedIngredients, setCheckedIngredients] = useState<
+    Record<number, boolean>
+  >({});
   const [openQuotes, setOpenQuotes] = useState<Record<number, boolean>>(() => {
     const initial: Record<number, boolean> = {};
     recipe.steps.forEach((s) => {
@@ -103,6 +105,18 @@ export function RecipeView({
     }
   }, [currentTime, recipe.steps]);
 
+  // Close lightbox with Escape key
+  useEffect(() => {
+    if (!lightboxImage) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setLightboxImage(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [lightboxImage]);
+
   const jumpToStep = (step: RecipeStep) => {
     setActiveStepNum(step.step_number);
     setCurrentTime(step.start_time);
@@ -135,26 +149,26 @@ export function RecipeView({
         <button
           type="button"
           onClick={onBackHome}
-          className="inline-flex items-center gap-2 rounded-xl border border-cream-300 bg-cream-50 px-3.5 py-2 text-xs font-semibold text-espresso-700 transition hover:border-terracotta-500 hover:text-espresso-900"
+          className="inline-flex items-center gap-2 rounded-xl border border-mist bg-white px-3.5 py-2 text-xs font-semibold text-navy shadow-sm transition hover:border-glacier hover:text-glacier"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to Upload
         </button>
 
         {isDemo && (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-saffron-100 px-3 py-1 text-xs font-semibold text-espresso-700">
-            <Sparkles className="h-3.5 w-3.5 text-terracotta-500" />
-            Demo Recipe Mode · Interactive Timeline
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber/60 bg-amber/20 px-3 py-1 text-xs font-semibold text-navy">
+            <Sparkles className="h-3.5 w-3.5 text-glacier" />
+            Sample Demo Mode · Static Fixture (Not Live AWS)
           </span>
         )}
       </div>
 
-      {/* Editorial Recipe Title Header */}
-      <header className="mb-8 border-b border-cream-300 pb-6">
-        <h1 className="font-display text-3xl font-semibold tracking-tight text-espresso-900 sm:text-4xl">
+      {/* Recipe Title Header */}
+      <header className="mb-8 border-b border-mist pb-6">
+        <h1 className="font-display text-3xl font-bold tracking-tight text-navy sm:text-4xl">
           {recipe.title}
         </h1>
-        <p className="mt-2.5 max-w-3xl text-sm leading-relaxed text-espresso-700 sm:text-base">
+        <p className="mt-2.5 max-w-3xl text-sm leading-relaxed text-slate sm:text-base">
           {recipe.prep_summary}
         </p>
       </header>
@@ -163,9 +177,9 @@ export function RecipeView({
       <div className="grid gap-8 lg:grid-cols-12">
         {/* Left Sticky Column: Video Player + Calibrated Ingredients */}
         <aside className="space-y-6 lg:col-span-5">
-          <div className="lg:sticky lg:top-6 space-y-6">
+          <div className="space-y-6 lg:sticky lg:top-6">
             {/* Sticky Video / Storyboard Player */}
-            <div className="overflow-hidden rounded-2xl border border-cream-300 bg-espresso-900 shadow-editorial">
+            <div className="overflow-hidden rounded-2xl border border-mist bg-navy shadow-frosted">
               {videoUrl ? (
                 <video
                   ref={videoRef}
@@ -175,20 +189,20 @@ export function RecipeView({
                   className="aspect-video w-full bg-black object-contain"
                 />
               ) : (
-                <div className="relative aspect-video w-full bg-espresso-900">
+                <div className="relative aspect-video w-full bg-navy">
                   {activeStep?.keyframe_url ? (
                     <img
                       src={activeStep.keyframe_url}
-                      alt={`Step ${activeStep.step_number}`}
+                      alt={`Step ${activeStep.step_number} visual frame`}
                       className="h-full w-full object-cover"
                     />
                   ) : null}
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-4">
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-navy/95 via-navy/60 to-transparent p-4">
                     <div className="flex items-center justify-between gap-3">
                       <button
                         type="button"
                         onClick={() => setDemoPlaying((p) => !p)}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-terracotta-500 px-3 py-1.5 text-xs font-semibold text-cream-50 hover:bg-terracotta-600"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-amber px-3 py-1.5 text-xs font-semibold text-navy transition hover:bg-amber/90"
                       >
                         {demoPlaying ? (
                           <>
@@ -200,7 +214,7 @@ export function RecipeView({
                           </>
                         )}
                       </button>
-                      <span className="font-mono text-xs text-cream-100">
+                      <span className="font-mono text-xs text-ice">
                         {formatTimestamp(currentTime)} /{" "}
                         {formatTimestamp(maxTimelineTime)}
                       </span>
@@ -209,36 +223,39 @@ export function RecipeView({
                 </div>
               )}
 
-              <div className="flex items-center justify-between bg-espresso-900 px-4 py-2.5 text-xs text-cream-200">
+              <div className="flex items-center justify-between bg-navy px-4 py-2.5 text-xs text-mist">
                 <span className="truncate font-medium">
                   Active: Step {activeStepNum}
                 </span>
-                <span className="font-mono text-saffron-400">
+                <span className="font-mono text-amber">
                   @ {formatTimestamp(currentTime)}
                 </span>
               </div>
             </div>
 
             {/* Calibrated Ingredients Card */}
-            <section className="rounded-2xl border border-cream-300 bg-cream-50 p-5 shadow-editorial">
-              <div className="flex items-center justify-between border-b border-cream-200 pb-3">
+            <section className="rounded-2xl border border-mist bg-white p-5 shadow-card">
+              <div className="flex items-center justify-between border-b border-mist pb-3">
                 <div className="flex items-center gap-2">
-                  <Scale className="h-4 w-4 text-terracotta-500" />
-                  <h2 className="font-display text-lg font-semibold text-espresso-900">
-                    Calibrated Ingredients
+                  <Scale className="h-4 w-4 text-glacier" />
+                  <h2 className="font-display text-lg font-semibold text-navy">
+                    Ingredients &amp; Evidence
                   </h2>
                 </div>
-                <span className="font-mono text-xs text-espresso-500">
+                <span className="font-mono text-xs text-slate">
                   {recipe.ingredients.length} items
                 </span>
               </div>
 
-              <ul className="mt-3 divide-y divide-cream-200">
+              <ul className="mt-3 divide-y divide-mist">
                 {recipe.ingredients.map((item, idx) => {
                   const badge = CONFIDENCE_STYLES[item.confidence];
                   const checked = !!checkedIngredients[idx];
                   return (
-                    <li key={`${item.name}-${idx}`} className="py-3 first:pt-1 last:pb-1">
+                    <li
+                      key={`${item.name}-${idx}`}
+                      className="py-3 first:pt-1 last:pb-1"
+                    >
                       <button
                         type="button"
                         onClick={() => toggleIngredient(idx)}
@@ -247,8 +264,8 @@ export function RecipeView({
                         <span
                           className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition ${
                             checked
-                              ? "border-cardamom-600 bg-cardamom-600 text-cream-50"
-                              : "border-cream-300 bg-white"
+                              ? "border-pine bg-pine text-white"
+                              : "border-mist bg-ice"
                           }`}
                         >
                           {checked && <Check className="h-3.5 w-3.5" />}
@@ -259,8 +276,8 @@ export function RecipeView({
                             <span
                               className={`text-sm font-semibold ${
                                 checked
-                                  ? "text-espresso-500 line-through"
-                                  : "text-espresso-900"
+                                  ? "text-slate line-through"
+                                  : "text-navy"
                               }`}
                             >
                               {item.name}
@@ -272,10 +289,10 @@ export function RecipeView({
                             </span>
                           </div>
 
-                          <p className="mt-1 text-sm font-semibold text-terracotta-600">
+                          <p className="mt-1 text-sm font-semibold text-glacier">
                             {item.calibrated_quantity}
                           </p>
-                          <p className="mt-0.5 text-xs italic text-espresso-500">
+                          <p className="mt-0.5 text-xs italic text-slate">
                             Spoken: “{item.spoken_estimate}”
                           </p>
                         </div>
@@ -290,11 +307,11 @@ export function RecipeView({
 
         {/* Right Column: Step-by-Step Cards */}
         <section className="space-y-5 lg:col-span-7">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-2xl font-semibold text-espresso-900">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display text-2xl font-bold text-navy">
               Step-by-Step Cooking Guide
             </h2>
-            <span className="text-xs text-espresso-500">
+            <span className="text-xs text-slate">
               Click any step or quote to jump video
             </span>
           </div>
@@ -307,10 +324,10 @@ export function RecipeView({
               <article
                 key={step.step_number}
                 onClick={() => jumpToStep(step)}
-                className={`cursor-pointer rounded-2xl border p-5 transition-all sm:p-6 ${
+                className={`cursor-pointer rounded-2xl border p-5 transition sm:p-6 ${
                   isActive
-                    ? "border-terracotta-500 bg-cream-50 shadow-editorial ring-1 ring-terracotta-500/25"
-                    : "border-cream-300 bg-cream-50/90 hover:border-terracotta-500/50"
+                    ? "border-glacier bg-white shadow-frosted ring-1 ring-glacier/25"
+                    : "border-mist bg-white/90 shadow-card hover:border-glacier/50"
                 }`}
               >
                 {/* Step Header */}
@@ -319,14 +336,14 @@ export function RecipeView({
                     <span
                       className={`flex h-8 w-8 items-center justify-center rounded-xl font-mono text-sm font-bold ${
                         isActive
-                          ? "bg-terracotta-500 text-cream-50"
-                          : "bg-cream-200 text-espresso-900"
+                          ? "bg-glacier text-white"
+                          : "bg-mist text-navy"
                       }`}
                     >
                       {step.step_number}
                     </span>
-                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-cream-200/80 px-2.5 py-1 font-mono text-xs font-medium text-espresso-700">
-                      <Clock className="h-3.5 w-3.5 text-terracotta-500" />
+                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-ice px-2.5 py-1 font-mono text-xs font-medium text-navy">
+                      <Clock className="h-3.5 w-3.5 text-glacier" />
                       {formatTimestamp(step.start_time)} –{" "}
                       {formatTimestamp(step.end_time)}
                     </span>
@@ -339,10 +356,10 @@ export function RecipeView({
                       e.stopPropagation();
                       toggleQuote(step.step_number);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-saffron-400/40 bg-saffron-100 px-3 py-1 text-xs font-semibold text-espresso-700 transition hover:bg-saffron-400/20"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-amber/60 bg-amber/15 px-3 py-1 text-xs font-semibold text-navy transition hover:bg-amber/25"
                   >
-                    <MessageSquareQuote className="h-3.5 w-3.5 text-saffron-500" />
-                    Hinglish Audio
+                    <MessageSquareQuote className="h-3.5 w-3.5 text-navy" />
+                    Spoken Audio
                     {quoteOpen ? (
                       <ChevronUp className="h-3.5 w-3.5" />
                     ) : (
@@ -351,7 +368,7 @@ export function RecipeView({
                   </button>
                 </div>
 
-                {/* Expandable Hinglish Quote (clicking jumps to timestamp) */}
+                {/* Expandable Spoken Quote */}
                 {quoteOpen && (
                   <button
                     type="button"
@@ -359,30 +376,30 @@ export function RecipeView({
                       e.stopPropagation();
                       jumpToStep(step);
                     }}
-                    className="mt-3 flex w-full items-start gap-2 rounded-xl border border-saffron-400/30 bg-saffron-100/60 px-3.5 py-2.5 text-left text-xs italic text-espresso-700 transition hover:bg-saffron-100"
+                    className="mt-3 flex w-full items-start gap-2 rounded-xl border border-amber/40 bg-amber/10 px-3.5 py-2.5 text-left text-xs italic text-navy transition hover:bg-amber/20"
                   >
-                    <Play className="mt-0.5 h-3.5 w-3.5 shrink-0 text-terracotta-500" />
+                    <Play className="mt-0.5 h-3.5 w-3.5 shrink-0 text-glacier" />
                     <span>“{step.original_hinglish_quote}”</span>
                   </button>
                 )}
 
                 {/* Clear English Instruction */}
-                <p className="mt-4 text-base font-medium leading-relaxed text-espresso-900">
+                <p className="mt-4 text-base font-medium leading-relaxed text-navy">
                   {step.clear_english_instruction}
                 </p>
 
                 {/* Visual Check Callout + Keyframe Thumbnail */}
                 <div className="mt-4 grid gap-4 sm:grid-cols-12">
                   <div
-                    className={`rounded-xl border border-cardamom-600/25 bg-cardamom-100/55 p-3.5 ${
+                    className={`rounded-xl border border-pine/25 bg-pine/10 p-3.5 ${
                       step.keyframe_url ? "sm:col-span-7" : "sm:col-span-12"
                     }`}
                   >
-                    <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-cardamom-600">
+                    <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-pine">
                       <Eye className="h-3.5 w-3.5" />
                       Visual Check
                     </div>
-                    <p className="mt-1.5 text-xs leading-relaxed text-espresso-900 sm:text-sm">
+                    <p className="mt-1.5 text-xs leading-relaxed text-navy sm:text-sm">
                       {step.visual_checkpoint_description}
                     </p>
                   </div>
@@ -399,14 +416,14 @@ export function RecipeView({
                           )}): ${step.visual_checkpoint_description}`,
                         });
                       }}
-                      className="group relative overflow-hidden rounded-xl border border-cream-300 bg-espresso-900 sm:col-span-5"
+                      className="group relative overflow-hidden rounded-xl border border-mist bg-navy sm:col-span-5"
                     >
                       <img
                         src={step.keyframe_url}
                         alt={`Step ${step.step_number} keyframe`}
                         className="h-32 w-full object-cover transition duration-300 group-hover:scale-105"
                       />
-                      <span className="absolute bottom-1.5 right-1.5 rounded bg-black/70 px-2 py-0.5 font-mono text-[10px] text-cream-100">
+                      <span className="absolute bottom-1.5 right-1.5 rounded bg-navy/85 px-2 py-0.5 font-mono text-[10px] text-ice">
                         Inspect frame
                       </span>
                     </button>
@@ -415,12 +432,10 @@ export function RecipeView({
 
                 {/* Pro Tip */}
                 {step.pro_tip && (
-                  <div className="mt-3.5 flex items-start gap-2 rounded-xl bg-cream-200/60 px-3.5 py-2.5 text-xs text-espresso-700">
-                    <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-saffron-500" />
+                  <div className="mt-3.5 flex items-start gap-2 rounded-xl bg-ice px-3.5 py-2.5 text-xs text-slate">
+                    <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-amber" />
                     <span>
-                      <strong className="font-semibold text-espresso-900">
-                        Tip:
-                      </strong>{" "}
+                      <strong className="font-semibold text-navy">Tip:</strong>{" "}
                       {step.pro_tip}
                     </span>
                   </div>
@@ -436,26 +451,28 @@ export function RecipeView({
         <div
           role="dialog"
           aria-modal="true"
+          aria-label="Keyframe visual inspection"
           onClick={() => setLightboxImage(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-navy/80 p-4 backdrop-blur-sm"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative max-w-3xl overflow-hidden rounded-2xl bg-cream-50 shadow-2xl"
+            className="relative max-w-3xl overflow-hidden rounded-2xl border border-mist bg-white shadow-2xl"
           >
             <button
               type="button"
+              aria-label="Close frame preview"
               onClick={() => setLightboxImage(null)}
-              className="absolute right-3 top-3 rounded-full bg-black/70 p-1.5 text-white hover:bg-black"
+              className="absolute right-3 top-3 rounded-full bg-navy/80 p-1.5 text-white hover:bg-navy"
             >
               <X className="h-4 w-4" />
             </button>
             <img
               src={lightboxImage.url}
               alt={lightboxImage.caption}
-              className="max-h-[70vh] w-full object-contain bg-espresso-900"
+              className="max-h-[70vh] w-full bg-navy object-contain"
             />
-            <p className="p-4 text-sm text-espresso-900">{lightboxImage.caption}</p>
+            <p className="p-4 text-sm text-navy">{lightboxImage.caption}</p>
           </div>
         </div>
       )}
