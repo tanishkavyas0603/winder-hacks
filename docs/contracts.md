@@ -83,11 +83,11 @@ Observed on `origin/feature/ss-03-tanishka-video-vision` (`backend/tests/fixture
 - `audio_start_time`, `audio_end_time`, `visual_timestamp`, and `embedding_model` are proposed optional/nullable extensions beyond the base Handbook v2.0 `evidence.json` fields.
 - Validation: `0 <= start_time <= end_time <= video_duration` (when duration is known).
 
-### 2.4 Evidence Retrieval Endpoint (`SS-06`)
+### 2.4 Evidence Retrieval Endpoint (`SS-06` — Implemented on `feature/ss-06-saransh-rag`)
 - **`GET /api/jobs/{job_id}/evidence`**
-  - Returns ordered `TranscriptSegment`s and aligned `EvidenceSegment`s with stable `segment_id`s, source timestamps, and authorized `frame_url`s generated at response time.
+  - Returns ordered `EvidenceSegmentResponse` items with stable `segment_id`s, source timestamps, `frame_keys`, and response-time presigned `frame_urls` (validated to belong to `job_id`).
 
-### 2.5 Multimodal RAG / Q&A Endpoint (`SS-06`)
+### 2.5 Multimodal RAG / Q&A Endpoint (`SS-06` — Implemented on `feature/ss-06-saransh-rag`)
 - **`POST /api/jobs/{job_id}/ask`**
   - **Request:**
     ```json
@@ -96,29 +96,32 @@ Observed on `origin/feature/ss-03-tanishka-video-vision` (`backend/tests/fixture
       "current_time": 41.2
     }
     ```
-    (`current_time` optional; seconds from video start)
+    (`question`: 2–500 chars; `current_time`: optional seconds from video start)
   - **Response (`200 OK`):**
     ```json
     {
-      "answer": "One visible spoonful; exact volume is unknown.",
+      "answer": "Approximately 1 visible spoonful was visually observed; spoken instruction was approximate.",
       "status": "partial",
       "needs_clarification": true,
-      "uncertainty_reason": "Spoken phrase 'thoda sa' and camera angle do not confirm exact milliliters.",
+      "uncertainty_reason": "Exact gram/ml measurement is not confirmed.",
       "citations": [
         {
-          "segment_id": "seg-01",
+          "segment_id": "seg-001",
           "start_time": 1.0,
-          "end_time": 3.95,
+          "end_time": 4.0,
+          "frame_url": null,
+          "transcript": "Kadhai garam karke thoda sa ghee daal do.",
+          "visual_description": "One visible spoonful of melted ghee poured into kadhai.",
           "source_type": "fused",
-          "transcript_quote": "Kadhai garam karke thoda sa ghee daal do.",
-          "frame_url": null
+          "quantity_status": "observed"
         }
-      ]
+      ],
+      "grounding_mode": "fused_multimodal"
     }
     ```
   - `status`: `"answered" | "partial" | "unknown"`
-  - `citations[]`: Backend validates every `segment_id` against retrieved, job-scoped evidence; `frame_url` is nullable and generated at response time.
-  - **Error Codes:** `404` missing/unauthorized job, `409` job not ready, `422` invalid input, `429` quota, `5xx` sanitized service failure (no raw model errors or signed URLs in logs).
+  - `citations[]`: Aligned with `frontend/src/types/recipe.ts` (`transcript` instead of `transcript_quote`). Backend validates every `segment_id` against retrieved, job-scoped SQLite evidence; `frame_url` is nullable and generated at response time.
+  - **Error Codes:** `404` missing job, `409` job not ready or not indexed, `422` invalid input, `429` Bedrock throttling, `503` Bedrock/Qdrant/embedding service failure.
 
 ### 2.6 Interactive Clarification Endpoint (`SS-12` — P1)
 - **`POST /api/jobs/{job_id}/clarify`**

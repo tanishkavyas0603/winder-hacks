@@ -175,3 +175,67 @@ class EvidenceSegment(BaseModel):
                 f"Unmatched '{self.source_type}' EvidenceSegment '{self.segment_id}' must have alignment_score=None."
             )
         return self
+
+
+AnswerStatus = Literal["answered", "partial", "unknown"]
+GroundingMode = Literal[
+    "transcript_only",
+    "visual_description",
+    "multimodal_images",
+    "fused_multimodal",
+    "none",
+]
+
+
+class EvidenceSegmentResponse(EvidenceSegment):
+    """API response model for EvidenceSegment with response-time presigned frame URLs."""
+
+    frame_urls: list[str] = Field(default_factory=list)
+
+
+class JobEvidenceResponse(BaseModel):
+    """Response payload for GET /api/jobs/{job_id}/evidence."""
+
+    job_id: str
+    segments: list[EvidenceSegmentResponse] = Field(default_factory=list)
+
+
+class AskQuestionRequest(BaseModel):
+    """Request payload for POST /api/jobs/{job_id}/ask."""
+
+    question: str = Field(..., min_length=2, max_length=500)
+    current_time: Optional[float] = Field(default=None, ge=0.0)
+
+    @field_validator("question")
+    @classmethod
+    def validate_question_text(cls, v: str) -> str:
+        cleaned = (v or "").strip()
+        if len(cleaned) < 2:
+            raise ValueError("Question must be at least 2 non-whitespace characters.")
+        if len(cleaned) > 500:
+            raise ValueError("Question exceeds the 500-character limit.")
+        return cleaned
+
+
+class CitationItem(BaseModel):
+    """Grounded citation matching frontend/src/types/recipe.ts CitationItem."""
+
+    segment_id: str
+    start_time: float = Field(..., ge=0.0)
+    end_time: float = Field(..., ge=0.0)
+    frame_url: Optional[str] = None
+    transcript: Optional[str] = None
+    visual_description: Optional[str] = None
+    source_type: Optional[SourceType] = None
+    quantity_status: Optional[QuantityStatus] = None
+
+
+class AskQuestionResponse(BaseModel):
+    """Response payload for POST /api/jobs/{job_id}/ask."""
+
+    answer: str
+    status: AnswerStatus
+    needs_clarification: bool
+    uncertainty_reason: Optional[str] = None
+    citations: list[CitationItem] = Field(default_factory=list)
+    grounding_mode: Optional[GroundingMode] = None
