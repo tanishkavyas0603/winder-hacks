@@ -28,6 +28,30 @@ class Settings(BaseSettings):
         default="us.amazon.nova-pro-v1:0",
         alias="BEDROCK_MODEL_ID",
     )
+    embedding_model_id: str = Field(
+        default="amazon.titan-embed-text-v2:0",
+        alias="EMBEDDING_MODEL_ID",
+    )
+    embedding_dimensions: int = Field(
+        default=1024,
+        alias="EMBEDDING_DIMENSIONS",
+    )
+    qdrant_url: str = Field(
+        default="http://127.0.0.1:6333",
+        alias="QDRANT_URL",
+    )
+    qdrant_api_key: str = Field(
+        default="",
+        alias="QDRANT_API_KEY",
+    )
+    qdrant_collection_name: str = Field(
+        default="snow_sage_evidence_v1_1024",
+        alias="QDRANT_COLLECTION_NAME",
+    )
+    retrieval_top_k: int = Field(
+        default=5,
+        alias="RETRIEVAL_TOP_K",
+    )
 
     sqlite_db_path: str = Field(
         default=str(ROOT_DIR / "backend" / "data" / "andaaz_se.db"),
