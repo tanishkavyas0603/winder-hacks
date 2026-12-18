@@ -1,5 +1,7 @@
 from pathlib import Path
 from functools import lru_cache
+import boto3
+from botocore.exceptions import BotoCoreError
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -18,6 +20,8 @@ class Settings(BaseSettings):
 
     aws_access_key_id: str = Field(default="", alias="AWS_ACCESS_KEY_ID")
     aws_secret_access_key: str = Field(default="", alias="AWS_SECRET_ACCESS_KEY")
+    aws_session_token: str = Field(default="", alias="AWS_SESSION_TOKEN")
+    aws_profile: str = Field(default="", alias="AWS_PROFILE")
     aws_region: str = Field(default="ap-south-1", alias="AWS_REGION")
     s3_bucket_name: str = Field(default="", alias="S3_BUCKET_NAME")
     bedrock_model_id: str = Field(
@@ -60,12 +64,37 @@ class Settings(BaseSettings):
         tmp_path = Path(self.temp_dir)
         return tmp_path if tmp_path.is_absolute() else (ROOT_DIR / tmp_path)
 
+    def build_boto3_session(self) -> boto3.Session:
+        """Build a boto3 Session using explicit keys, AWS profile, or the default credential chain."""
+        if self.aws_access_key_id and self.aws_secret_access_key:
+            session_kwargs: dict[str, str] = {
+                "aws_access_key_id": self.aws_access_key_id,
+                "aws_secret_access_key": self.aws_secret_access_key,
+                "region_name": self.aws_region,
+            }
+            if self.aws_session_token:
+                session_kwargs["aws_session_token"] = self.aws_session_token
+            return boto3.Session(**session_kwargs)
+
+        if self.aws_profile:
+            return boto3.Session(
+                profile_name=self.aws_profile,
+                region_name=self.aws_region,
+            )
+
+        return boto3.Session(region_name=self.aws_region)
+
     def aws_configured(self) -> bool:
-        return bool(
-            self.aws_access_key_id
-            and self.aws_secret_access_key
-            and self.s3_bucket_name
-        )
+        """Check whether S3 bucket and non-network boto3 credentials are available."""
+        if not self.s3_bucket_name:
+            return False
+        if self.aws_access_key_id and self.aws_secret_access_key:
+            return True
+        try:
+            session = self.build_boto3_session()
+            return session.get_credentials() is not None
+        except BotoCoreError:
+            return False
 
 
 @lru_cache

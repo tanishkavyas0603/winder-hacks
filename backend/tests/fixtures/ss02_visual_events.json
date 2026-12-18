@@ -1,0 +1,35 @@
+[
+  {
+    "frame_key": "frames/job-fixture-001/frame_001_2480ms.jpg",
+    "timestamp": 2.48,
+    "pan_or_bowl_state": "Heavy steel kadhai over medium flame with a shallow pool of melted golden ghee.",
+    "utensils_and_ingredients": ["kadhai", "tablespoon", "desi ghee"],
+    "action": "add_ingredient",
+    "ingredient": "ghee",
+    "estimated_quantity": "~2 tbsp melted ghee",
+    "confidence": "medium",
+    "beginner_visual_cue": "Ghee coats the bottom of the kadhai in a thin shimmering layer without smoking."
+  },
+  {
+    "frame_key": "frames/job-fixture-001/frame_002_7680ms.jpg",
+    "timestamp": 7.68,
+    "pan_or_bowl_state": "Finely grated red carrots turning glossy tangerine-orange as moisture cooks off.",
+    "utensils_and_ingredients": ["kadhai", "wooden spatula", "grated red carrots"],
+    "action": "saute",
+    "ingredient": "red carrots",
+    "estimated_quantity": "Unconfirmed (pour/amount not clearly measurable)",
+    "confidence": "low",
+    "beginner_visual_cue": "Carrot strands glisten evenly and shrink slightly around the pan edges."
+  },
+  {
+    "frame_key": "frames/job-fixture-001/frame_003_19500ms.jpg",
+    "timestamp": 19.5,
+    "pan_or_bowl_state": "Silent stirring while milk simmers gently with small rim bubbles; no spoken audio during this window.",
+    "utensils_and_ingredients": ["kadhai", "wooden spatula", "carrots", "simmering milk"],
+    "action": "simmer_and_stir",
+    "ingredient": "milk",
+    "estimated_quantity": "Unconfirmed (pan depth obscures total volume)",
+    "confidence": "low",
+    "beginner_visual_cue": "Small steady bubbles ring the edge of the kadhai without boiling over."
+  }
+]
