@@ -1,0 +1,78 @@
+{
+  "fixture_type": "synthetic_visual_events",
+  "job_id": "job-fixture-01",
+  "coverage_notes": [
+    "vis-01: visual action occurring after speech (ghee poured from spoon)",
+    "vis-02: silent gesture / visual-only stirring check with no speech",
+    "vis-03: visual action occurring before speech (grated carrots added at 18.0s)",
+    "vis-04: visual-only color change with unknown exact measurement"
+  ],
+  "visual_events": [
+    {
+      "event_id": "vis-01",
+      "start_time": 6.0,
+      "end_time": 8.0,
+      "frame_ids": ["frame-001", "frame-002"],
+      "frame_keys": [
+        "frames/job-fixture-01/frame_001_6000ms.jpg",
+        "frames/job-fixture-01/frame_002_7500ms.jpg"
+      ],
+      "visible_ingredients": ["ghee"],
+      "action": "add_ingredient",
+      "gesture": "pouring from tablespoon",
+      "visual_description": "One visible spoonful of melted ghee poured into heated kadhai; exact gram weight unconfirmed.",
+      "quantity_status": "observed",
+      "observed_quantity": "1 visible spoonful",
+      "timing_relation": "speech_before_action"
+    },
+    {
+      "event_id": "vis-02",
+      "start_time": 14.5,
+      "end_time": 17.0,
+      "frame_ids": ["frame-003"],
+      "frame_keys": [
+        "frames/job-fixture-01/frame_003_15500ms.jpg"
+      ],
+      "visible_ingredients": ["ghee", "cardamom"],
+      "action": "gesture_heat_check",
+      "gesture": "hand hovering above pan to feel heat (silent gesture)",
+      "visual_description": "Cook briefly holds palm above pan surface with no spoken narration.",
+      "quantity_status": "unknown",
+      "observed_quantity": null,
+      "timing_relation": "silent_gesture"
+    },
+    {
+      "event_id": "vis-03",
+      "start_time": 17.5,
+      "end_time": 20.0,
+      "frame_ids": ["frame-004", "frame-005"],
+      "frame_keys": [
+        "frames/job-fixture-01/frame_004_18000ms.jpg",
+        "frames/job-fixture-01/frame_005_19500ms.jpg"
+      ],
+      "visible_ingredients": ["grated red carrots"],
+      "action": "add_ingredient",
+      "gesture": "emptying steel bowl into kadhai",
+      "visual_description": "Bowl of finely grated red carrots tipped into pan before spoken confirmation.",
+      "quantity_status": "unknown",
+      "observed_quantity": "1 medium bowl (volume unknown)",
+      "timing_relation": "speech_after_action"
+    },
+    {
+      "event_id": "vis-04",
+      "start_time": 44.0,
+      "end_time": 50.0,
+      "frame_ids": ["frame-006"],
+      "frame_keys": [
+        "frames/job-fixture-01/frame_006_47000ms.jpg"
+      ],
+      "visible_ingredients": ["carrots", "ghee"],
+      "action": "color_texture_change",
+      "gesture": "spatula scraping bottom of kadhai",
+      "visual_description": "Carrots turn glossy tangerine-orange and shrink; visual-only cue.",
+      "quantity_status": "unknown",
+      "observed_quantity": null,
+      "timing_relation": "visual_only"
+    }
+  ]
+}
