@@ -126,6 +126,12 @@ export default function App() {
     }
   };
 
+  const handleRefreshPlaybackUrl = async () => {
+    if (!activeJob || activeJob.is_demo) return;
+    const refreshed = await fetchJobStatus(activeJob.job_id);
+    setActiveJob(refreshed);
+  };
+
   const handleLoadDemo = async () => {
     if (isUploading || isLoadingDemo) return;
     setErrorMessage(null);
@@ -211,9 +217,11 @@ export default function App() {
 
         {screen === "recipe" && activeJob?.recipe && (
           <RecipeView
+            jobId={activeJob.job_id}
             recipe={activeJob.recipe}
             videoUrl={activeJob.video_url}
             isDemo={activeJob.is_demo}
+            onRefreshPlaybackUrl={handleRefreshPlaybackUrl}
             onBackHome={handleReset}
           />
         )}
