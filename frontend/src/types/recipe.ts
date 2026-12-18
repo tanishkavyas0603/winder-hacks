@@ -2,9 +2,15 @@ export type JobStatus =
   | "UPLOADING"
   | "TRANSCRIBING"
   | "EXTRACTING_FRAMES"
+  | "ANALYZING_VISUALS"
+  | "ALIGNING_EVIDENCE"
+  | "INDEXING"
   | "AGENT_SYNTHESIS"
   | "COMPLETED"
+  | "READY"
   | "FAILED";
+
+export type UploadLanguageOption = "auto" | "hi-IN" | "en-IN";
 
 export interface IngredientItem {
   name: string;

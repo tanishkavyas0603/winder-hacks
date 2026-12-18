@@ -4,22 +4,76 @@
 
 @layer base {
   body {
-    font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
-    background-color: #faf6ee;
-    color: #221814;
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+    background-color: #f4faff;
+    color: #0f2038;
   }
 
   h1,
   h2,
   h3,
   .font-display {
-    font-family: "Fraunces", Georgia, serif;
+    font-family: "Space Grotesk", system-ui, sans-serif;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid #2468a2;
+    outline-offset: 2px;
   }
 }
 
-/* Subtle warm grain/dot motif for editorial kitchen cards */
-.kitchen-paper {
-  background-color: #fdfbf7;
-  background-image: radial-gradient(rgba(120, 98, 87, 0.08) 1px, transparent 1px);
-  background-size: 20px 20px;
+.frosted-surface {
+  background-color: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.winter-sky-gradient {
+  background: linear-gradient(180deg, #b4ddf2 0%, #dfedf7 48%, #f4faff 100%);
+}
+
+@keyframes snowfall-drift {
+  0% {
+    transform: translateY(-12px) translateX(0px);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.75;
+  }
+  85% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translateY(260px) translateX(14px);
+    opacity: 0;
+  }
+}
+
+.snowflake {
+  position: absolute;
+  top: -10px;
+  border-radius: 9999px;
+  background-color: rgba(255, 255, 255, 0.85);
+  pointer-events: none;
+  animation-name: snowfall-drift;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snowflake {
+    animation: none !important;
+    opacity: 0.35;
+  }
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
 }
