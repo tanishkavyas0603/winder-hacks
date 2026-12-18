@@ -1,8 +1,8 @@
 # Snow Sage — Shared Project Status (`docs/status.md`)
 
-**Last Updated:** 2026-12-19 00:05 IST  
-**Base Branch / Commit:** `develop` @ `0530cdf` (`Merge pull request #2 from tanishkavyas0603/feature/ss-04-saransh-evidence`)  
-**Active Branch (Saransh):** `feature/ss-05-saransh-embeddings` (branched from `develop`)  
+**Last Updated:** 2026-12-19 00:35 IST  
+**Base Branch / Commit:** `develop` @ `224b58b` (`Merge pull request #6 from tanishkavyas0603/feature/ss-08-tanishka-workspace`)  
+**Active Branch (Saransh):** `feature/ss-06-saransh-rag` (branched from `develop`)  
 **Remote Feature Branches Observed (`origin`):**
 - `origin/feature/ss-03-tanishka-video-vision` (`74f06a0`)
 - `origin/feature/ss-07-tanishka-winter-ui` (`afa233b`)
@@ -19,8 +19,9 @@
 | **SS-02 (Cloud)** | 1 — AWS Account & Smoke Test | Tanishka | **PENDING / UNVERIFIED** | Requires Tanishka's AWS account verification & real MP4 smoke test. |
 | **SS-03** | 2 — Visual Intelligence & Evidence | Tanishka | **IN PROGRESS (Remote)** | Seen on `origin/feature/ss-03-tanishka-video-vision` (not yet merged to `develop`). |
 | **SS-04** | 2 — Temporal Alignment & Persistence | Saransh | **MERGED (`0530cdf`)** | Merged into `develop` via PR #2. |
-| **SS-05** | 3 — Embeddings & Qdrant | Saransh | **COMPLETED (Local + Qdrant In-Memory)** | Implemented `embedding_service.py`, `vector_store.py`, `indexing_service.py`, `docker-compose.yml`, config/pipeline hook, and `test_ss05_*.py`. Live Bedrock Titan V2 access pending Tanishka's AWS verification. |
-| **SS-06** | 4 — Multimodal RAG & Chat APIs | Saransh | **NEXT ELIGIBLE** | Depends on SS-05. |
+| **SS-05** | 3 — Embeddings & Qdrant | Saransh | **MERGED (`bc622f6`)** | Merged into `develop` via PR #3. |
+| **SS-06** | 4 — Multimodal RAG & Chat APIs | Saransh | **COMPLETED (Local + Qdrant In-Memory)** | Implemented `rag_service.py`, `GET /api/jobs/{id}/evidence`, `POST /api/jobs/{id}/ask`, citation validation, and `test_ss06_rag.py`. Live Bedrock/S3 multimodal execution pending Tanishka's AWS verification. |
+| **SS-09** | 5 — Strands Agent Extension | Saransh | **NEXT ELIGIBLE** | Depends on SS-06. |
 | **SS-07** | 6 — Winter UI/UX | Tanishka | **IN PROGRESS (Remote)** | Seen on `origin/feature/ss-07-tanishka-winter-ui` (not yet merged to `develop`). |
 | **SS-08** | 6 — Interactive Video & Chat Workspace | Tanishka | **IN PROGRESS (Remote)** | Seen on `origin/feature/ss-08-tanishka-workspace` (not yet merged to `develop`). |
 | **SS-09** | 5 — Strands Agent Extension | Saransh | TODO | Depends on SS-06. |

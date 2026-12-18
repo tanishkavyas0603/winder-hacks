@@ -18,6 +18,9 @@ from db import (
 )
 from demo_data import DEMO_JOB_ID, get_demo_recipe, render_demo_frame_svg
 from schemas import (
+    AskQuestionRequest,
+    AskQuestionResponse,
+    JobEvidenceResponse,
     JobStatus,
     JobStatusResponse,
     ProcessJobRequest,
@@ -26,6 +29,15 @@ from schemas import (
     UploadUrlResponse,
 )
 from services.pipeline import run_processing_pipeline
+from services.rag_service import (
+    BedrockThrottlingError,
+    JobNotFoundError,
+    JobNotReadyError,
+    RAGInfrastructureError,
+    RAGNotIndexedError,
+    answer_job_question,
+    get_job_evidence_payload,
+)
 from services.s3_service import generate_presigned_get_url, generate_presigned_put_url
 
 logging.basicConfig(
@@ -210,6 +222,36 @@ def get_job_status(job_id: str):
         created_at=job["created_at"],
         updated_at=job["updated_at"],
     )
+
+
+@app.get("/api/jobs/{job_id}/evidence", response_model=JobEvidenceResponse)
+def get_job_evidence(job_id: str):
+    try:
+        return get_job_evidence_payload(job_id)
+    except JobNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except JobNotReadyError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/jobs/{job_id}/ask", response_model=AskQuestionResponse)
+def ask_job(job_id: str, payload: AskQuestionRequest):
+    try:
+        return answer_job_question(
+            job_id=job_id,
+            question=payload.question,
+            current_time=payload.current_time,
+        )
+    except JobNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (JobNotReadyError, RAGNotIndexedError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except BedrockThrottlingError as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
+    except RAGInfrastructureError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @app.get("/api/demo-recipe", response_model=JobStatusResponse)
