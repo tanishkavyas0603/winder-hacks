@@ -1,8 +1,8 @@
 # Snow Sage — Shared Project Status (`docs/status.md`)
 
-**Last Updated:** 2026-12-18 22:35 IST  
-**Base Branch / Commit:** `develop` @ `c958822` (`Initial commit`)  
-**Active Branch (Saransh):** `feature/ss-02-saransh-local-support` (branched from `develop`)  
+**Last Updated:** 2026-12-18 22:55 IST  
+**Base Branch / Commit:** `develop` @ `03ea80e` (`Merge pull request #1 from tanishkavyas0603/feature/ss-02-saransh-local-support`)  
+**Active Branch (Saransh):** `feature/ss-04-saransh-evidence` (branched from `develop`)  
 **Remote Feature Branches Observed (`origin`):**
 - `origin/feature/ss-03-tanishka-video-vision` (`74f06a0`)
 - `origin/feature/ss-07-tanishka-winter-ui` (`afa233b`)
@@ -18,8 +18,8 @@
 | **SS-02 (Local)** | 1 — Credential Chain & Fixtures | Saransh | **COMPLETED (Local)** | `config.py` & `recipe_agent.py` updated for default Boto3 credential chain / profile / session token / IAM role; synthetic fixtures added in `backend/tests/fixtures/`; 12/12 tests pass. |
 | **SS-02 (Cloud)** | 1 — AWS Account & Smoke Test | Tanishka | **PENDING / UNVERIFIED** | Requires Tanishka's AWS account verification & real MP4 smoke test. |
 | **SS-03** | 2 — Visual Intelligence & Evidence | Tanishka | **IN PROGRESS (Remote)** | Seen on `origin/feature/ss-03-tanishka-video-vision` (not yet merged to `develop`). |
-| **SS-04** | 2 — Temporal Alignment & Persistence | Saransh | **NEXT ELIGIBLE** | Start on `feature/ss-04-saransh-evidence` off `develop` using `backend/tests/fixtures/` & `docs/contracts.md`. |
-| **SS-05** | 3 — Embeddings & Qdrant | Saransh | TODO | Depends on SS-04 + Tanishka real embedding access. |
+| **SS-04** | 2 — Temporal Alignment & Persistence | Saransh | **COMPLETED (Local Fixtures)** | Implemented `VisualEventInput`/`EvidenceSegment` in `schemas.py`, `alignment_service.py`, `evidence_segments` SQLite persistence in `db.py`, `run_evidence_alignment_stage` hook in `pipeline.py`, and `test_ss04_alignment.py`. Awaiting `SS-03` merge into `develop` for real upstream integration. |
+| **SS-05** | 3 — Embeddings & Qdrant | Saransh | **NEXT ELIGIBLE** | Depends on SS-04 + Tanishka real embedding access. |
 | **SS-06** | 4 — Multimodal RAG & Chat APIs | Saransh | TODO | Depends on SS-05. |
 | **SS-07** | 6 — Winter UI/UX | Tanishka | **IN PROGRESS (Remote)** | Seen on `origin/feature/ss-07-tanishka-winter-ui` (not yet merged to `develop`). |
 | **SS-08** | 6 — Interactive Video & Chat Workspace | Tanishka | **IN PROGRESS (Remote)** | Seen on `origin/feature/ss-08-tanishka-workspace` (not yet merged to `develop`). |

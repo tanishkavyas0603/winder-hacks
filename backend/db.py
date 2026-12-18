@@ -5,7 +5,13 @@ from datetime import datetime, timezone
 from typing import Any, Iterator, Optional
 
 from config import get_settings
-from schemas import JobStatus, KeyframeMetadata, RecipeOutput, TranscriptSegment
+from schemas import (
+    EvidenceSegment,
+    JobStatus,
+    KeyframeMetadata,
+    RecipeOutput,
+    TranscriptSegment,
+)
 
 
 def _utc_now_iso() -> str:
@@ -58,6 +64,33 @@ def init_db() -> None:
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             );
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS evidence_segments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                job_id TEXT NOT NULL,
+                segment_id TEXT NOT NULL,
+                segment_index INTEGER NOT NULL,
+                start_time REAL NOT NULL,
+                end_time REAL NOT NULL,
+                source_type TEXT NOT NULL,
+                quantity_status TEXT NOT NULL,
+                alignment_score REAL,
+                evidence_version INTEGER NOT NULL DEFAULT 1,
+                segment_json TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                UNIQUE(job_id, segment_id),
+                FOREIGN KEY (job_id) REFERENCES jobs(job_id) ON DELETE CASCADE
+            );
+            """
+        )
+        conn.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_evidence_job_time
+            ON evidence_segments(job_id, start_time, end_time, segment_index);
             """
         )
         # Recover stale active jobs left mid-flight if the server restarted
@@ -208,3 +241,59 @@ def load_recipe(job_id: str) -> Optional[RecipeOutput]:
     if not job or not job.get("recipe_json"):
         return None
     return RecipeOutput.model_validate_json(job["recipe_json"])
+
+
+def save_evidence_segments(job_id: str, segments: list[EvidenceSegment]) -> None:
+    """Atomically replace persisted evidence segments for a job in chronological order."""
+    ordered = sorted(
+        segments,
+        key=lambda seg: (seg.start_time, seg.end_time, seg.segment_id),
+    )
+    now = _utc_now_iso()
+    with db_session() as conn:
+        conn.execute("DELETE FROM evidence_segments WHERE job_id = ?", (job_id,))
+        for idx, seg in enumerate(ordered):
+            conn.execute(
+                """
+                INSERT INTO evidence_segments (
+                    job_id, segment_id, segment_index, start_time, end_time,
+                    source_type, quantity_status, alignment_score,
+                    evidence_version, segment_json, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    job_id,
+                    seg.segment_id,
+                    idx,
+                    seg.start_time,
+                    seg.end_time,
+                    seg.source_type,
+                    seg.quantity_status,
+                    seg.alignment_score,
+                    seg.evidence_version,
+                    seg.model_dump_json(),
+                    now,
+                    now,
+                ),
+            )
+
+
+def load_evidence_segments(job_id: str) -> list[EvidenceSegment]:
+    """Load persisted evidence segments for a job in chronological order."""
+    with db_session() as conn:
+        rows = conn.execute(
+            """
+            SELECT segment_json
+            FROM evidence_segments
+            WHERE job_id = ?
+            ORDER BY start_time ASC, end_time ASC, segment_index ASC
+            """,
+            (job_id,),
+        ).fetchall()
+    return [EvidenceSegment.model_validate_json(row["segment_json"]) for row in rows]
+
+
+def delete_evidence_segments(job_id: str) -> None:
+    """Delete all persisted evidence segments for a job."""
+    with db_session() as conn:
+        conn.execute("DELETE FROM evidence_segments WHERE job_id = ?", (job_id,))

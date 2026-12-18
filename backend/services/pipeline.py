@@ -5,17 +5,36 @@ from pathlib import Path
 from config import get_settings
 from db import (
     get_job,
+    save_evidence_segments,
     save_keyframes,
     save_recipe,
     save_transcript_segments,
     update_job_status,
 )
-from schemas import JobStatus
+from schemas import EvidenceSegment, JobStatus, TranscriptSegment, VisualEventInput
+from services.alignment_service import align_multimodal_evidence
 from services.s3_service import ensure_s3_object_exists
 from services.transcribe_service import transcribe_video
 from services.video_service import extract_and_upload_keyframes
 
 logger = logging.getLogger(__name__)
+
+
+def run_evidence_alignment_stage(
+    job_id: str,
+    segments: list[TranscriptSegment],
+    visual_events: list[VisualEventInput] | None = None,
+    video_duration_sec: float | None = None,
+) -> list[EvidenceSegment]:
+    """Align transcript segments with visual events (when available) and persist to SQLite."""
+    evidence = align_multimodal_evidence(
+        job_id=job_id,
+        transcript_segments=segments,
+        visual_events=visual_events or [],
+        video_duration_sec=video_duration_sec,
+    )
+    save_evidence_segments(job_id, evidence)
+    return evidence
 
 
 def run_processing_pipeline(job_id: str) -> None:
@@ -57,6 +76,9 @@ def run_processing_pipeline(job_id: str) -> None:
             segments=segments,
         )
         save_keyframes(job_id, keyframes)
+
+        # Persist audio-only evidence now; SS-03 visual events will plug in here once merged.
+        run_evidence_alignment_stage(job_id=job_id, segments=segments, visual_events=None)
 
         update_job_status(
             job_id=job_id,

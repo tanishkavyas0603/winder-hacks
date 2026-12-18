@@ -1,6 +1,6 @@
 from enum import Enum
 from typing import Literal, Optional
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class JobStatus(str, Enum):
@@ -103,3 +103,75 @@ class JobStatusResponse(BaseModel):
     is_demo: bool = False
     created_at: str
     updated_at: str
+
+
+SourceType = Literal["audio", "visual", "fused"]
+QuantityStatus = Literal["confirmed", "observed", "unknown"]
+
+
+class VisualEventInput(BaseModel):
+    """Normalized visual event input compatible with SS-03 visual_events output."""
+
+    event_id: str = Field(..., min_length=1)
+    start_time: float = Field(..., ge=0.0)
+    end_time: float = Field(..., ge=0.0)
+    frame_ids: list[str] = Field(default_factory=list)
+    frame_keys: list[str] = Field(default_factory=list)
+    visible_ingredients: list[str] = Field(default_factory=list)
+    action: Optional[str] = None
+    gesture: Optional[str] = None
+    visual_description: str = ""
+    quantity_status: QuantityStatus = "unknown"
+    observed_quantity: Optional[str] = None
+    timing_relation: Optional[str] = None
+
+    @model_validator(mode="after")
+    def validate_time_range(self) -> "VisualEventInput":
+        if self.end_time < self.start_time:
+            raise ValueError(
+                f"VisualEventInput '{self.event_id}' has end_time ({self.end_time}) < start_time ({self.start_time})."
+            )
+        return self
+
+
+class EvidenceSegment(BaseModel):
+    """Temporally aligned multimodal evidence segment (Snow Sage schema v1)."""
+
+    segment_id: str = Field(..., min_length=1)
+    job_id: str = Field(..., min_length=1)
+    start_time: float = Field(..., ge=0.0)
+    end_time: float = Field(..., ge=0.0)
+    transcript: Optional[str] = None
+    visual_description: Optional[str] = None
+    action: Optional[str] = None
+    ingredient: Optional[str] = None
+    frame_keys: list[str] = Field(default_factory=list)
+    source_type: SourceType
+    quantity_status: QuantityStatus = "unknown"
+    alignment_score: Optional[float] = Field(default=None, ge=0.0, le=1.0)
+    evidence_version: int = Field(default=1, ge=1)
+
+    # Provisional/compatible extensions for SS-03, SS-05, and SS-08
+    normalized_text: Optional[str] = None
+    language_code: Optional[str] = None
+    audio_start_time: Optional[float] = Field(default=None, ge=0.0)
+    audio_end_time: Optional[float] = Field(default=None, ge=0.0)
+    visual_start_time: Optional[float] = Field(default=None, ge=0.0)
+    visual_end_time: Optional[float] = Field(default=None, ge=0.0)
+    observed_quantity: Optional[str] = None
+    uncertainty_notes: Optional[str] = None
+    source_segment_indices: list[int] = Field(default_factory=list)
+    source_visual_event_ids: list[str] = Field(default_factory=list)
+    embedding_model: Optional[str] = None
+
+    @model_validator(mode="after")
+    def validate_segment_consistency(self) -> "EvidenceSegment":
+        if self.end_time < self.start_time:
+            raise ValueError(
+                f"EvidenceSegment '{self.segment_id}' has end_time ({self.end_time}) < start_time ({self.start_time})."
+            )
+        if self.source_type in {"audio", "visual"} and self.alignment_score is not None:
+            raise ValueError(
+                f"Unmatched '{self.source_type}' EvidenceSegment '{self.segment_id}' must have alignment_score=None."
+            )
+        return self
