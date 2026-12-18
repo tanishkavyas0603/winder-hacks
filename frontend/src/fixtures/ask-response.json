@@ -1,0 +1,134 @@
+{
+  "fixture_notice": "Explicitly labeled static contract fixture for Sample Demo / mock UI only. Never used as a fallback for live jobs.",
+  "contract_example": {
+    "request": {
+      "question": "How much ghee?",
+      "current_time": 41.2
+    },
+    "response": {
+      "answer": "In Step 1, the cook says 'thoda sa ghee' and adds about 2 tbsp to roast the carrots, then finishes with 1 tbsp at 01:24. Because the exact pour isn't measured with a measuring spoon on camera, the opening pour is observed rather than strictly confirmed.",
+      "status": "partial",
+      "needs_clarification": true,
+      "citations": [
+        {
+          "segment_id": "seg-01",
+          "start_time": 4.0,
+          "end_time": 18.0,
+          "frame_url": "/api/demo/frames/1.svg",
+          "transcript": "Kadhai garam karke thoda sa ghee daal do, phir gajar ko 5-7 minute ache se bhuno.",
+          "visual_description": "Carrot shreds turn from matte bright red-orange to a glossy, deeper tangerine in melted ghee.",
+          "source_type": "fused",
+          "quantity_status": "observed"
+        },
+        {
+          "segment_id": "seg-06",
+          "start_time": 84.5,
+          "end_time": 96.0,
+          "frame_url": "/api/demo/frames/6.svg",
+          "transcript": "Aakhir mein ek chamach ghee aur bhune dry fruit daal ke gas band kar do.",
+          "visual_description": "A thin sheen of ghee separates along the edges and the halwa pulls cleanly away from the pan.",
+          "source_type": "fused",
+          "quantity_status": "confirmed"
+        }
+      ]
+    }
+  },
+  "demo_qa_cases": [
+    {
+      "keywords": ["ghee", "how much", "kitna", "spoon", "quantity", "exact"],
+      "response": {
+        "answer": "Sample Demo evidence shows 2 tbsp desi ghee used to roast the carrots (Step 1, spoken as 'thoda sa ghee') and 1 finishing spoonful ('ek chamach ghee') at Step 6. Because the first pour is estimated visually, the exact total volume needs creator confirmation.",
+        "status": "partial",
+        "needs_clarification": true,
+        "citations": [
+          {
+            "segment_id": "seg-01",
+            "start_time": 4.0,
+            "end_time": 18.0,
+            "frame_url": "/api/demo/frames/1.svg",
+            "transcript": "Kadhai garam karke thoda sa ghee daal do, phir gajar ko 5-7 minute ache se bhuno.",
+            "visual_description": "Carrot shreds glistening in melted ghee.",
+            "source_type": "fused",
+            "quantity_status": "observed"
+          },
+          {
+            "segment_id": "seg-06",
+            "start_time": 84.5,
+            "end_time": 96.0,
+            "frame_url": "/api/demo/frames/6.svg",
+            "transcript": "Aakhir mein ek chamach ghee aur bhune dry fruit daal ke gas band kar do.",
+            "visual_description": "Ghee sheen separates along kadhai edges.",
+            "source_type": "fused",
+            "quantity_status": "confirmed"
+          }
+        ]
+      }
+    },
+    {
+      "keywords": ["color", "rang", "look", "gloss", "appear", "sugar", "milk", "doodh"],
+      "response": {
+        "answer": "After the milk reduces (Step 3), adding sugar in Step 4 turns the halwa a noticeably darker ruby-orange with a mirror-like syrup gloss that thickens back up over 6–8 minutes.",
+        "status": "answered",
+        "needs_clarification": false,
+        "citations": [
+          {
+            "segment_id": "seg-03",
+            "start_time": 35.5,
+            "end_time": 54.0,
+            "frame_url": "/api/demo/frames/3.svg",
+            "transcript": "Jab tak doodh bilkul sookh na jaye aur gajar naram na ho, chalate raho.",
+            "visual_description": "Only moist, creamy ribbons remain—dragging a spatula leaves a clean path for 1–2 seconds.",
+            "source_type": "fused",
+            "quantity_status": "confirmed"
+          },
+          {
+            "segment_id": "seg-04",
+            "start_time": 54.5,
+            "end_time": 70.0,
+            "frame_url": "/api/demo/frames/4.svg",
+            "transcript": "Ab andaaz se cheeni daal do, dekho paani chhootega—usko phir se sukhana hai.",
+            "visual_description": "Halwa turns darker ruby-orange with a mirror-like syrup gloss.",
+            "source_type": "fused",
+            "quantity_status": "observed"
+          }
+        ]
+      }
+    },
+    {
+      "keywords": ["stir", "chala", "why", "kyu", "say", "said", "bola", "ingredient", "mawa", "khoya", "elaichi"],
+      "response": {
+        "answer": "The creator explains to stir continuously until the milk completely reduces and the carrots soften, then wait to add sugar until no milk pools—because adding sugar earlier slows carrot softening. Later, mawa and crushed cardamom are folded in on low flame.",
+        "status": "answered",
+        "needs_clarification": false,
+        "citations": [
+          {
+            "segment_id": "seg-03",
+            "start_time": 35.5,
+            "end_time": 54.0,
+            "frame_url": "/api/demo/frames/3.svg",
+            "transcript": "Jab tak doodh bilkul sookh na jaye aur gajar naram na ho, chalate raho.",
+            "visual_description": "Thickened halwa texture leaving a clean spatula trail.",
+            "source_type": "fused",
+            "quantity_status": "confirmed"
+          },
+          {
+            "segment_id": "seg-05",
+            "start_time": 70.5,
+            "end_time": 84.0,
+            "frame_url": "/api/demo/frames/5.svg",
+            "transcript": "Gas kam karke mawa aur chutki bhar elaichi mila do.",
+            "visual_description": "Creamy white khoya speckles soften into the halwa.",
+            "source_type": "fused",
+            "quantity_status": "confirmed"
+          }
+        ]
+      }
+    }
+  ],
+  "demo_unknown_response": {
+    "answer": "Unknown from the video evidence: that exact detail (such as precise stove temperature, brand, or unmeasured off-camera amounts) is neither stated in the audio nor measurable from the frames.",
+    "status": "unknown",
+    "needs_clarification": true,
+    "citations": []
+  }
+}
