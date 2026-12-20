@@ -2,7 +2,8 @@ import json
 import logging
 import re
 import time
-from typing import Any
+from pathlib import Path
+from typing import Any, Optional
 from urllib.parse import urlparse
 
 import httpx
@@ -10,9 +11,12 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from config import get_settings
 from schemas import TranscriptSegment
-from services.s3_service import get_boto3_client
+from services.s3_service import cleanup_temp_dir, download_file_from_s3, get_boto3_client
 
 logger = logging.getLogger(__name__)
+
+SUPPORTED_TRANSCRIBE_LANGUAGES = {"auto", "hi-IN", "en-IN"}
+SUPPORTED_TRANSCRIBE_PROVIDERS = {"aws", "local_whisper"}
 
 HINGLISH_ACTION_KEYWORDS = (
     "daal",
@@ -31,6 +35,23 @@ HINGLISH_ACTION_KEYWORDS = (
     "ghee",
     "oil",
     "tel",
+    "doodh",
+    "mawa",
+    "khoya",
+    "cheeni",
+    "elaichi",
+)
+
+_HINGLISH_NORMALIZATIONS: tuple[tuple[str, str], ...] = (
+    (r"\bthoda\s+sa\b", "a small amount (thoda sa)"),
+    (r"\bandaaz\s+se\b", "by visual estimate (andaaz se)"),
+    (r"\bchutki\s+bhar\b", "a pinch (chutki bhar)"),
+    (r"\bmutthi\s+bhar\b", "a handful (mutthi bhar)"),
+    (r"\bchamach\b|\bchammach\b", "spoonful (chamach)"),
+    (r"\bdaal\s+do\b|\bdal\s+do\b", "add (daal do)"),
+    (r"\bbhun\s+lo\b|\bbhoon\s+lo\b", "roast/saute (bhun lo)"),
+    (r"\bdheemi\s+aanch\b", "low flame (dheemi aanch)"),
+    (r"\brang\s+badal(?:ne)?\b", "color changes (rang badal)"),
 )
 
 
@@ -49,6 +70,37 @@ def find_hinglish_keywords(text: str) -> list[str]:
         if re.search(rf"\b{re.escape(kw)}\w*", lowered):
             found.append(kw)
     return sorted(set(found))
+
+
+def normalize_hinglish_text(text: str) -> str:
+    """Create a beginner-readable normalized form without altering original speech."""
+    cleaned = re.sub(r"\s+", " ", (text or "").strip())
+    if not cleaned:
+        return ""
+    normalized = cleaned
+    for pattern, replacement in _HINGLISH_NORMALIZATIONS:
+        normalized = re.sub(pattern, replacement, normalized, flags=re.IGNORECASE)
+    return normalized
+
+
+def build_transcript_observations(
+    segments: list[TranscriptSegment],
+) -> list[dict[str, Any]]:
+    """Produce reusable transcript observations preserving original speech & timestamps."""
+    observations: list[dict[str, Any]] = []
+    for seg in segments:
+        observations.append(
+            {
+                "segment_index": seg.segment_index,
+                "start_time": seg.start_time,
+                "end_time": seg.end_time,
+                "original_text": seg.transcript_text,
+                "normalized_text": normalize_hinglish_text(seg.transcript_text),
+                "language_code": seg.language_code,
+                "matched_keywords": list(seg.matched_keywords),
+            }
+        )
+    return observations
 
 
 def group_transcribe_items_into_segments(
@@ -168,49 +220,215 @@ def _download_transcript_json(transcript_file_uri: str) -> dict[str, Any]:
         return resp.json()
 
 
+def _map_whisper_language(language_code: str) -> Optional[str]:
+    if language_code == "hi-IN":
+        return "hi"
+    if language_code == "en-IN":
+        return "en"
+    return None
+
+
+def _decode_audio_to_float32_mono_16k(video_path: Path):
+    """Decode audio stream from MP4/MOV/WebM via PyAV without relying on metadata_errors kwarg."""
+    import av
+    import numpy as np
+
+    chunks: list[np.ndarray] = []
+    resampler = av.audio.resampler.AudioResampler(
+        format="fltp",
+        layout="mono",
+        rate=16000,
+    )
+    with av.open(str(video_path), mode="r") as container:
+        audio_streams = [s for s in container.streams if s.type == "audio"]
+        if not audio_streams:
+            return np.zeros((0,), dtype=np.float32)
+        stream = audio_streams[0]
+        for frame in container.decode(stream):
+            for resampled in resampler.resample(frame):
+                arr = resampled.to_ndarray()
+                chunks.append(arr.reshape(-1).astype(np.float32, copy=False))
+        for resampled in resampler.resample(None):
+            arr = resampled.to_ndarray()
+            chunks.append(arr.reshape(-1).astype(np.float32, copy=False))
+
+    if not chunks:
+        return np.zeros((0,), dtype=np.float32)
+    return np.concatenate(chunks).astype(np.float32, copy=False)
+
+
+def transcribe_with_local_whisper(
+    job_id: str,
+    s3_key: str,
+    language_code: str = "auto",
+    model_size: str = "base",
+) -> list[TranscriptSegment]:
+    """Explicitly opt-in local faster-whisper development fallback preserving timestamps."""
+    try:
+        from faster_whisper import WhisperModel
+    except ImportError as exc:
+        raise RuntimeError(
+            "TRANSCRIBE_PROVIDER='local_whisper' requires the 'faster-whisper' package."
+        ) from exc
+
+    settings = get_settings()
+    safe_job = re.sub(r"[^A-Za-z0-9._-]+", "_", job_id).strip("._") or "whisper_job"
+    tmp_dir = settings.resolved_temp_dir / f"{safe_job}_whisper"
+    ext = Path(s3_key).suffix or ".mp4"
+    local_video = tmp_dir / f"source{ext}"
+
+    try:
+        download_file_from_s3(s3_key, local_video)
+        audio_input = _decode_audio_to_float32_mono_16k(local_video)
+        if getattr(audio_input, "size", 0) == 0:
+            logger.warning("No audio samples decoded for job=%s", job_id)
+            return []
+
+        whisper_lang = _map_whisper_language(language_code)
+        logger.info(
+            "Running opt-in local faster-whisper (model=%s, lang=%s) for job=%s",
+            model_size,
+            whisper_lang or "auto",
+            job_id,
+        )
+        model = WhisperModel(model_size, device="cpu", compute_type="int8")
+        raw_segments, info = model.transcribe(
+            audio_input,
+            language=whisper_lang,
+            vad_filter=True,
+        )
+        detected = getattr(info, "language", None)
+        lang_label = (
+            "hi-IN"
+            if detected == "hi"
+            else "en-IN"
+            if detected == "en"
+            else (language_code if language_code != "auto" else detected)
+        )
+
+        segments: list[TranscriptSegment] = []
+        for raw in raw_segments:
+            text = re.sub(r"\s+", " ", (getattr(raw, "text", "") or "").strip())
+            if not text:
+                continue
+            start_t = round(max(0.0, float(getattr(raw, "start", 0.0))), 2)
+            end_t = round(max(start_t + 0.5, float(getattr(raw, "end", start_t + 0.5))), 2)
+            segments.append(
+                TranscriptSegment(
+                    segment_index=len(segments),
+                    start_time=start_t,
+                    end_time=end_t,
+                    transcript_text=text,
+                    language_code=lang_label,
+                    matched_keywords=find_hinglish_keywords(text),
+                )
+            )
+        logger.info(
+            "Local faster-whisper produced %d timestamped segments for job=%s",
+            len(segments),
+            job_id,
+        )
+        return segments
+    finally:
+        cleanup_temp_dir(tmp_dir)
+
+
 def transcribe_video(
     job_id: str,
     s3_key: str,
     poll_interval_sec: float = 5.0,
     timeout_sec: float = 600.0,
+    language_code: Optional[str] = None,
+    max_poll_errors: int = 3,
+    provider: Optional[str] = None,
+    whisper_model_size: Optional[str] = None,
 ) -> list[TranscriptSegment]:
-    """Run Amazon Transcribe with IdentifyLanguage=['hi-IN', 'en-IN'] and return segments."""
+    """Run Amazon Transcribe (default) or explicit opt-in local Whisper fallback."""
+    if poll_interval_sec <= 0 or timeout_sec <= 0:
+        raise ValueError("poll_interval_sec and timeout_sec must be positive.")
+
+    selected_lang = (language_code or "auto").strip()
+    if selected_lang not in SUPPORTED_TRANSCRIBE_LANGUAGES:
+        raise ValueError(
+            f"Unsupported language '{selected_lang}'. Supported: {sorted(SUPPORTED_TRANSCRIBE_LANGUAGES)}."
+        )
+
     settings = get_settings()
+    active_provider = (
+        provider or getattr(settings, "transcribe_provider", "aws") or "aws"
+    ).strip().lower()
+    if active_provider not in SUPPORTED_TRANSCRIBE_PROVIDERS:
+        raise ValueError(
+            f"Unsupported transcribe provider '{active_provider}'. Supported: {sorted(SUPPORTED_TRANSCRIBE_PROVIDERS)}."
+        )
+
+    if active_provider == "local_whisper":
+        model_size = (
+            whisper_model_size or getattr(settings, "whisper_model_size", "base") or "base"
+        ).strip()
+        return transcribe_with_local_whisper(
+            job_id=job_id,
+            s3_key=s3_key,
+            language_code=selected_lang,
+            model_size=model_size,
+        )
+
     transcribe = get_boto3_client("transcribe")
 
     media_uri = f"s3://{settings.s3_bucket_name}/{s3_key}"
-    transcribe_job_name = f"andaaz-se-{job_id}-{int(time.time())}"
+    safe_job = re.sub(r"[^A-Za-z0-9._-]+", "-", job_id)[:40]
+    transcribe_job_name = f"snow-sage-{safe_job}-{int(time.time())}"
     media_format = _infer_media_format(s3_key)
+
+    start_kwargs: dict[str, Any] = {
+        "TranscriptionJobName": transcribe_job_name,
+        "Media": {"MediaFileUri": media_uri},
+        "MediaFormat": media_format,
+    }
+    if selected_lang == "auto":
+        start_kwargs["IdentifyLanguage"] = True
+        start_kwargs["LanguageOptions"] = ["hi-IN", "en-IN"]
+    else:
+        start_kwargs["LanguageCode"] = selected_lang
 
     try:
         logger.info(
-            "Starting Amazon Transcribe job=%s media=%s format=%s",
+            "Starting Amazon Transcribe job=%s media=%s format=%s lang=%s",
             transcribe_job_name,
             media_uri,
             media_format,
+            selected_lang,
         )
-        transcribe.start_transcription_job(
-            TranscriptionJobName=transcribe_job_name,
-            Media={"MediaFileUri": media_uri},
-            MediaFormat=media_format,
-            IdentifyLanguage=True,
-            LanguageOptions=["hi-IN", "en-IN"],
-        )
+        transcribe.start_transcription_job(**start_kwargs)
     except (BotoCoreError, ClientError) as exc:
         logger.exception("Failed to start Amazon Transcribe job %s", transcribe_job_name)
         raise RuntimeError(f"Amazon Transcribe start failed: {exc}") from exc
 
     deadline = time.monotonic() + timeout_sec
     transcript_uri: str | None = None
+    consecutive_errors = 0
 
     while time.monotonic() < deadline:
         try:
             resp = transcribe.get_transcription_job(
                 TranscriptionJobName=transcribe_job_name
             )
+            consecutive_errors = 0
         except (BotoCoreError, ClientError) as exc:
-            logger.exception("Failed polling Amazon Transcribe job %s", transcribe_job_name)
-            raise RuntimeError(f"Amazon Transcribe polling failed: {exc}") from exc
+            consecutive_errors += 1
+            logger.warning(
+                "Transient error polling Transcribe job %s (%d/%d): %s",
+                transcribe_job_name,
+                consecutive_errors,
+                max_poll_errors,
+                exc,
+            )
+            if consecutive_errors >= max_poll_errors:
+                raise RuntimeError(
+                    f"Amazon Transcribe polling failed after {max_poll_errors} attempts: {exc}"
+                ) from exc
+            time.sleep(poll_interval_sec)
+            continue
 
         job_info = resp["TranscriptionJob"]
         status = job_info["TranscriptionJobStatus"]

@@ -1,0 +1,38 @@
+[
+  {
+    "frame_index": 0,
+    "timestamp": 1.59,
+    "segment_index": 0,
+    "trigger_reason": "hinglish_keyword:daal,ghee,thoda",
+    "s3_key": "frames/job-fixture-001/frame_000_1590ms.jpg",
+    "frame_url": "https://example.invalid/frames/job-fixture-001/frame_000_1590ms.jpg",
+    "local_path": null
+  },
+  {
+    "frame_index": 1,
+    "timestamp": 2.48,
+    "segment_index": 0,
+    "trigger_reason": "segment_midpoint",
+    "s3_key": "frames/job-fixture-001/frame_001_2480ms.jpg",
+    "frame_url": "https://example.invalid/frames/job-fixture-001/frame_001_2480ms.jpg",
+    "local_path": null
+  },
+  {
+    "frame_index": 2,
+    "timestamp": 7.68,
+    "segment_index": 1,
+    "trigger_reason": "segment_midpoint",
+    "s3_key": "frames/job-fixture-001/frame_002_7680ms.jpg",
+    "frame_url": "https://example.invalid/frames/job-fixture-001/frame_002_7680ms.jpg",
+    "local_path": null
+  },
+  {
+    "frame_index": 3,
+    "timestamp": 19.5,
+    "segment_index": null,
+    "trigger_reason": "fallback_interval",
+    "s3_key": "frames/job-fixture-001/frame_003_19500ms.jpg",
+    "frame_url": "https://example.invalid/frames/job-fixture-001/frame_003_19500ms.jpg",
+    "local_path": null
+  }
+]

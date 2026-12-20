@@ -1,0 +1,18 @@
+[Unit]
+Description=Snow Sage (Andaaz Se) FastAPI Backend
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/snowsage/backend
+EnvironmentFile=/opt/snowsage/.env
+Environment=HF_HOME=/var/lib/snowsage/hf_cache
+Environment=HF_HUB_DISABLE_SYMLINKS_WARNING=1
+ExecStart=/opt/snowsage/backend/.venv/bin/uvicorn main:app --host 127.0.0.1 --port 8000 --workers 1
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

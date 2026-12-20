@@ -126,63 +126,70 @@ def test_plan_keyframe_timestamps_adds_extra_frames_on_keywords():
     assert 12.0 in timestamps
 
 
-def test_strands_tools_validation_and_transcript_lookup():
-    init_db()
-    test_job_id = "test-tool-job-001"
-    create_job(
-        job_id=test_job_id,
-        filename="test.mp4",
-        s3_key="uploads/test-tool-job-001/test.mp4",
-        status=JobStatus.AGENT_SYNTHESIS,
-    )
-    save_transcript_segments(
-        test_job_id,
-        [
-            TranscriptSegment(
-                segment_index=0,
-                start_time=1.0,
-                end_time=5.0,
-                transcript_text="Thoda sa ghee daal do.",
-                language_code="hi-IN",
-                matched_keywords=["thoda", "ghee", "daal"],
-            )
-        ],
-    )
+def test_strands_tools_validation_and_transcript_lookup(tmp_path, monkeypatch):
+    from config import get_settings
 
-    seg_out = json.loads(get_transcript_segments(test_job_id))
-    assert seg_out["segment_count"] == 1
-    assert seg_out["segments"][0]["transcript_text"] == "Thoda sa ghee daal do."
+    monkeypatch.setenv("SQLITE_DB_PATH", str(tmp_path / "test_tools.db"))
+    get_settings.cache_clear()
+    try:
+        init_db()
+        test_job_id = "test-tool-job-001"
+        create_job(
+            job_id=test_job_id,
+            filename="test.mp4",
+            s3_key="uploads/test-tool-job-001/test.mp4",
+            status=JobStatus.AGENT_SYNTHESIS,
+        )
+        save_transcript_segments(
+            test_job_id,
+            [
+                TranscriptSegment(
+                    segment_index=0,
+                    start_time=1.0,
+                    end_time=5.0,
+                    transcript_text="Thoda sa ghee daal do.",
+                    language_code="hi-IN",
+                    matched_keywords=["thoda", "ghee", "daal"],
+                )
+            ],
+        )
 
-    valid_payload = {
-        "title": "Quick Jeera Tadka",
-        "prep_summary": "Prep: 2 mins",
-        "ingredients": [
-            {
-                "name": "Ghee",
-                "spoken_estimate": "thoda sa ghee",
-                "calibrated_quantity": "1 tbsp",
-                "confidence": "medium",
-            }
-        ],
-        "steps": [
-            {
-                "step_number": 1,
-                "start_time": 1.0,
-                "end_time": 5.0,
-                "original_hinglish_quote": "Thoda sa ghee daal do.",
-                "clear_english_instruction": "Add 1 tbsp ghee to the hot pan.",
-                "visual_checkpoint_description": "Ghee shimmers gently without smoking.",
-                "keyframe_url": "",
-                "pro_tip": "Use medium heat.",
-            }
-        ],
-    }
-    res_ok = json.loads(validate_recipe_schema(json.dumps(valid_payload)))
-    assert res_ok["valid"] is True
+        seg_out = json.loads(get_transcript_segments(test_job_id))
+        assert seg_out["segment_count"] == 1
+        assert seg_out["segments"][0]["transcript_text"] == "Thoda sa ghee daal do."
 
-    res_bad = json.loads(validate_recipe_schema('{"title": "Incomplete"}'))
-    assert res_bad["valid"] is False
-    assert len(res_bad["errors"]) >= 1
+        valid_payload = {
+            "title": "Quick Jeera Tadka",
+            "prep_summary": "Prep: 2 mins",
+            "ingredients": [
+                {
+                    "name": "Ghee",
+                    "spoken_estimate": "thoda sa ghee",
+                    "calibrated_quantity": "1 tbsp",
+                    "confidence": "medium",
+                }
+            ],
+            "steps": [
+                {
+                    "step_number": 1,
+                    "start_time": 1.0,
+                    "end_time": 5.0,
+                    "original_hinglish_quote": "Thoda sa ghee daal do.",
+                    "clear_english_instruction": "Add 1 tbsp ghee to the hot pan.",
+                    "visual_checkpoint_description": "Ghee shimmers gently without smoking.",
+                    "keyframe_url": "",
+                    "pro_tip": "Use medium heat.",
+                }
+            ],
+        }
+        res_ok = json.loads(validate_recipe_schema(json.dumps(valid_payload)))
+        assert res_ok["valid"] is True
+
+        res_bad = json.loads(validate_recipe_schema('{"title": "Incomplete"}'))
+        assert res_bad["valid"] is False
+        assert len(res_bad["errors"]) >= 1
+    finally:
+        get_settings.cache_clear()
 
 
 def test_opencv_keyframe_extraction_on_synthetic_video(tmp_path):

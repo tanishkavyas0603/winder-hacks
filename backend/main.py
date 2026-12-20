@@ -7,6 +7,7 @@ from pathlib import Path
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 
+from agents.chat_agent import answer_job_question_agentic
 from config import get_settings
 from db import (
     create_job,
@@ -18,6 +19,9 @@ from db import (
 )
 from demo_data import DEMO_JOB_ID, get_demo_recipe, render_demo_frame_svg
 from schemas import (
+    AskQuestionRequest,
+    AskQuestionResponse,
+    JobEvidenceResponse,
     JobStatus,
     JobStatusResponse,
     ProcessJobRequest,
@@ -26,6 +30,15 @@ from schemas import (
     UploadUrlResponse,
 )
 from services.pipeline import run_processing_pipeline
+from services.rag_service import (
+    BedrockThrottlingError,
+    JobNotFoundError,
+    JobNotReadyError,
+    RAGInfrastructureError,
+    RAGNotIndexedError,
+    answer_job_question,
+    get_job_evidence_payload,
+)
 from services.s3_service import generate_presigned_get_url, generate_presigned_put_url
 
 logging.basicConfig(
@@ -40,7 +53,20 @@ async def lifespan(_app: FastAPI):
     settings = get_settings()
     settings.ensure_directories()
     init_db()
-    logger.info("Andaaz Se backend initialized (region=%s)", settings.aws_region)
+    if settings.resolved_qdrant_local_path and settings.qdrant_url.strip().lower() in {"", "local"}:
+        from services.embedding_service import create_embedding_provider
+        from services.vector_store import QdrantEvidenceStore
+
+        emb = create_embedding_provider()
+        q_store = QdrantEvidenceStore(
+            expected_dimensions=emb.dimensions,
+            expected_embedding_model=emb.model_id,
+        )
+        try:
+            q_store.ensure_collection()
+        finally:
+            q_store.close()
+    logger.info("Snow Sage backend initialized (region=%s)", settings.resolved_s3_region)
     yield
 
 
@@ -81,8 +107,11 @@ def health_check():
     return {
         "status": "ok",
         "aws_configured": cfg.aws_configured(),
-        "region": cfg.aws_region,
+        "region": cfg.resolved_s3_region,
         "bedrock_model_id": cfg.bedrock_model_id,
+        "llm_provider": cfg.llm_provider,
+        "llm_model": cfg.active_llm_model_id,
+        "gemini_configured": cfg.gemini_configured(),
     }
 
 
@@ -210,6 +239,43 @@ def get_job_status(job_id: str):
         created_at=job["created_at"],
         updated_at=job["updated_at"],
     )
+
+
+@app.get("/api/jobs/{job_id}/evidence", response_model=JobEvidenceResponse)
+def get_job_evidence(job_id: str):
+    try:
+        return get_job_evidence_payload(job_id)
+    except JobNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except JobNotReadyError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/jobs/{job_id}/ask", response_model=AskQuestionResponse)
+def ask_job(job_id: str, payload: AskQuestionRequest):
+    cfg = get_settings()
+    try:
+        if cfg.rag_mode == "baseline" or not cfg.enable_chat_agent:
+            return answer_job_question(
+                job_id=job_id,
+                question=payload.question,
+                current_time=payload.current_time,
+            )
+        return answer_job_question_agentic(
+            job_id=job_id,
+            question=payload.question,
+            current_time=payload.current_time,
+        )
+    except JobNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (JobNotReadyError, RAGNotIndexedError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except BedrockThrottlingError as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
+    except RAGInfrastructureError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @app.get("/api/demo-recipe", response_model=JobStatusResponse)

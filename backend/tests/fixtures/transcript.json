@@ -1,0 +1,57 @@
+{
+  "fixture_type": "synthetic_transcript_segments",
+  "job_id": "job-fixture-01",
+  "video_duration_sec": 62.0,
+  "coverage_notes": [
+    "seg-00: speech before visual action (ghee mentioned at 3.0s, poured at 6.5s)",
+    "seg-01: ambiguous quantity ('thoda sa ghee', 'chutki bhar')",
+    "seg-02: speech after visual action (carrots added at 18.0s, mentioned at 21.0s)",
+    "seg-03: audio-only pro tip with no distinct action"
+  ],
+  "segments": [
+    {
+      "segment_index": 0,
+      "start_time": 2.0,
+      "end_time": 5.5,
+      "original_text": "Kadhai garam ho gayi hai, ab isme ghee daalenge.",
+      "normalized_text": "The wok is hot, now we will add ghee.",
+      "language_code": "hi-IN",
+      "matched_keywords": ["daal", "ghee"],
+      "expected_action_timestamp": 6.5,
+      "timing_relation": "speech_before_action"
+    },
+    {
+      "segment_index": 1,
+      "start_time": 9.0,
+      "end_time": 13.5,
+      "original_text": "Thoda sa ghee aur chutki bhar elaichi daal do.",
+      "normalized_text": "a small amount (thoda sa) ghee aur a pinch (chutki bhar) elaichi add (daal do).",
+      "language_code": "hi-IN",
+      "matched_keywords": ["thoda", "ghee", "elaichi", "daal"],
+      "expected_action_timestamp": 11.2,
+      "timing_relation": "ambiguous_quantity"
+    },
+    {
+      "segment_index": 2,
+      "start_time": 20.5,
+      "end_time": 25.0,
+      "original_text": "Gajar humne daal di hai, ab medium flame pe bhun lo.",
+      "normalized_text": "Gajar humne daal di hai, ab medium flame pe roast/saute (bhun lo).",
+      "language_code": "hi-IN",
+      "matched_keywords": ["daal", "bhun"],
+      "expected_action_timestamp": 18.0,
+      "timing_relation": "speech_after_action"
+    },
+    {
+      "segment_index": 3,
+      "start_time": 34.0,
+      "end_time": 40.0,
+      "original_text": "Dhyan rakhen ki kadhai bhaari tale ki ho taaki jale na.",
+      "normalized_text": "Ensure the pan has a heavy bottom so it does not burn.",
+      "language_code": "hi-IN",
+      "matched_keywords": [],
+      "expected_action_timestamp": null,
+      "timing_relation": "audio_only"
+    }
+  ]
+}
