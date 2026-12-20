@@ -7,12 +7,12 @@ from config import get_settings
 from db import load_evidence_segments
 from schemas import EvidenceSegment, QuantityStatus, SourceType
 from services.embedding_service import (
-    BedrockEmbeddingProvider,
     EmbeddingError,
     EmbeddingProvider,
     EmbeddingValidationError,
     build_evidence_text,
     compute_evidence_fingerprint,
+    create_embedding_provider,
 )
 from services.vector_store import (
     CollectionConfigMismatchError,
@@ -61,7 +61,7 @@ def index_job_evidence(
     if not job_id or not job_id.strip():
         raise ValueError("job_id is required for indexing.")
 
-    emb_provider = provider or BedrockEmbeddingProvider()
+    emb_provider = provider or create_embedding_provider()
     vec_store = store or QdrantEvidenceStore(
         expected_dimensions=emb_provider.dimensions,
         expected_embedding_model=emb_provider.model_id,
@@ -147,6 +147,9 @@ def index_job_evidence(
             collection_name=vec_store.collection_name,
             error_message=str(exc),
         )
+    finally:
+        if store is None:
+            vec_store.close()
 
 
 def search_job_evidence_segments(
@@ -169,7 +172,7 @@ def search_job_evidence_segments(
     if limit < 1:
         raise ValueError("top_k must be >= 1.")
 
-    emb_provider = provider or BedrockEmbeddingProvider()
+    emb_provider = provider or create_embedding_provider()
     vec_store = store or QdrantEvidenceStore(
         expected_dimensions=emb_provider.dimensions,
         expected_embedding_model=emb_provider.model_id,
@@ -182,12 +185,16 @@ def search_job_evidence_segments(
     sqlite_by_id = {seg.segment_id: seg for seg in sqlite_segments}
 
     query_vec = emb_provider.embed_query(cleaned_query)
-    hits = vec_store.search_job_evidence(
-        job_id=job_id,
-        query_vector=query_vec,
-        top_k=limit,
-        score_threshold=score_threshold,
-    )
+    try:
+        hits = vec_store.search_job_evidence(
+            job_id=job_id,
+            query_vector=query_vec,
+            top_k=limit,
+            score_threshold=score_threshold,
+        )
+    finally:
+        if store is None:
+            vec_store.close()
 
     results: list[SearchResultItem] = []
     for hit in hits:

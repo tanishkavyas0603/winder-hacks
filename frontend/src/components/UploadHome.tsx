@@ -27,7 +27,8 @@ interface UploadHomeProps {
 }
 
 const MAX_FILE_SIZE_BYTES = 200 * 1024 * 1024; // 200 MB MVP limit
-const ACCEPTED_EXTENSION = ".mp4";
+const ACCEPTED_EXTENSIONS = [".mp4", ".mov", ".webm"];
+const ACCEPTED_MIME_TYPES = new Set(["video/mp4", "video/quicktime", "video/webm"]);
 
 function formatFileSize(bytes: number): string {
   if (bytes < 1024 * 1024) {
@@ -69,13 +70,15 @@ export function UploadHome({
     if (!file || isUploading) return;
 
     const lowerName = file.name.toLowerCase();
-    const isMp4Extension = lowerName.endsWith(ACCEPTED_EXTENSION);
-    const isMp4Mime = !file.type || file.type === "video/mp4";
+    const isSupportedExtension = ACCEPTED_EXTENSIONS.some((ext) =>
+      lowerName.endsWith(ext)
+    );
+    const isSupportedMime = !file.type || ACCEPTED_MIME_TYPES.has(file.type);
 
-    if (!isMp4Extension || !isMp4Mime) {
+    if (!isSupportedExtension || !isSupportedMime) {
       setSelectedFile(null);
       setLocalError(
-        "Unsupported file format. Please choose an MP4 (.mp4) cooking video."
+        "Unsupported file format. Please choose an MP4, MOV, or WebM cooking video."
       );
       return;
     }
@@ -170,11 +173,11 @@ export function UploadHome({
                   Upload Consented Cooking Video
                 </h2>
                 <p className="text-xs text-slate">
-                  MP4 format · Max 200 MB · Recommended 2–5 min clip · Private S3 storage
+                  MP4, MOV, or WebM · Max 200 MB · Recommended 2–5 min clip · Private S3 storage
                 </p>
               </div>
               <span className="rounded-full bg-mist px-2.5 py-1 font-mono text-[11px] font-medium text-glacier">
-                .mp4 only
+                MP4 / MOV / WebM
               </span>
             </div>
 
@@ -208,7 +211,7 @@ export function UploadHome({
               <input
                 ref={inputRef}
                 type="file"
-                accept="video/mp4,.mp4"
+                accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm"
                 className="hidden"
                 disabled={isUploading}
                 onChange={(e) => validateAndSelect(e.target.files?.[0])}
@@ -244,14 +247,14 @@ export function UploadHome({
                 <>
                   <p className="font-display text-lg font-semibold text-navy">
                     {selectedFile
-                      ? "Drop another MP4 to replace selection"
-                      : "Drag and drop your MP4 video here"}
+                      ? "Drop another video to replace selection"
+                      : "Drag and drop your cooking video here"}
                   </p>
                   <p className="mt-1 text-xs text-slate">
-                    or click to browse files from your device
+                    or click to browse MP4, MOV, or WebM files from your device
                   </p>
                   <span className="mt-4 inline-flex items-center gap-2 rounded-lg bg-navy px-4 py-2 text-xs font-semibold text-white transition hover:bg-glacier">
-                    Choose MP4 File
+                    Choose Video File
                   </span>
                 </>
               )}

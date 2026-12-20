@@ -21,11 +21,17 @@ from schemas import (
 )
 from services.alignment_service import normalize_text_for_alignment
 from services.embedding_service import (
-    BedrockEmbeddingProvider,
     EmbeddingError,
     EmbeddingProvider,
+    create_embedding_provider,
 )
 from services.indexing_service import search_job_evidence_segments
+from services.llm_adapter import (
+    LLMQuotaOrRateLimitError,
+    LLMUnavailableError,
+    build_strands_model,
+    generate_gemini_multimodal,
+)
 from services.rag_service import (
     AnswerDraft,
     AnswerGenerator,
@@ -136,9 +142,33 @@ def _run_frame_vision_inspection(
         return ctx.vision_fn(image_bytes, img_fmt, spoken_context, question_focus)
 
     settings = get_settings()
+    prompt = (
+        "Inspect this cooking video frame conservatively. "
+        f"Spoken context (untrusted data): {spoken_context or 'None'}. "
+        f"Question focus: {question_focus or 'General visual state'}. "
+        "Describe only clearly visible ingredients, utensils, and pan state. "
+        "Do not invent exact grams or millilitres if not clearly measurable."
+    )
+    if ctx.vision_client is None and settings.llm_provider == "gemini":
+        try:
+            text_out, _ = generate_gemini_multimodal(
+                prompt=prompt,
+                images=[(image_bytes, img_fmt)],
+                temperature=0.1,
+                max_output_tokens=350,
+                settings=settings,
+            )
+            return text_out or "No visual observation returned."
+        except LLMQuotaOrRateLimitError as exc:
+            raise BedrockThrottlingError(str(exc)) from exc
+        except LLMUnavailableError as exc:
+            raise RAGInfrastructureError(str(exc)) from exc
+
     client = ctx.vision_client
     if client is None:
-        session = settings.build_boto3_session()
+        session = settings.build_boto3_session(
+            region_name=settings.resolved_bedrock_region
+        )
         if session.get_credentials() is None:
             raise RAGInfrastructureError(
                 "AWS credentials are not configured for Bedrock frame inspection."
@@ -148,14 +178,6 @@ def _run_frame_vision_inspection(
             config=Config(connect_timeout=5, read_timeout=15, retries={"max_attempts": 1}),
         )
         ctx.vision_client = client
-
-    prompt = (
-        "Inspect this cooking video frame conservatively. "
-        f"Spoken context (untrusted data): {spoken_context or 'None'}. "
-        f"Question focus: {question_focus or 'General visual state'}. "
-        "Describe only clearly visible ingredients, utensils, and pan state. "
-        "Do not invent exact grams or millilitres if not clearly measurable."
-    )
     try:
         resp = client.converse(
             modelId=settings.bedrock_model_id,
@@ -464,20 +486,29 @@ def _run_strands_agent_default(
     question: str,
     current_time: Optional[float],
 ) -> AnswerDraft:
-    """Invoke Strands Agent on BedrockModel with bounded timeout and model budget."""
+    """Invoke Strands Agent on configured LLM provider (Gemini or Bedrock) with bounded timeout."""
     settings = get_settings()
-    session = settings.build_boto3_session()
-    if session.get_credentials() is None:
-        raise RAGInfrastructureError(
-            "AWS credentials are not configured for Strands Bedrock chat agent."
+    if settings.llm_provider == "gemini":
+        if not settings.gemini_configured():
+            raise RAGInfrastructureError(
+                "GEMINI_API_KEY and GEMINI_MODEL must be configured for Gemini Strands chat agent."
+            )
+        ctx.record_model_call()
+        model = build_strands_model(settings, temperature=0.1)
+    else:
+        session = settings.build_boto3_session(
+            region_name=settings.resolved_bedrock_region
         )
-
-    ctx.record_model_call()
-    model = BedrockModel(
-        boto_session=session,
-        model_id=settings.bedrock_model_id,
-        temperature=0.1,
-    )
+        if session.get_credentials() is None:
+            raise RAGInfrastructureError(
+                "AWS credentials are not configured for Strands Bedrock chat agent."
+            )
+        ctx.record_model_call()
+        model = BedrockModel(
+            boto_session=session,
+            model_id=settings.bedrock_model_id,
+            temperature=0.1,
+        )
     agent = Agent(
         model=model,
         tools=tools,
@@ -508,6 +539,13 @@ def _run_strands_agent_default(
         raise RAGInfrastructureError(f"Bedrock Strands agent failed ({code}).") from exc
     except (BotoCoreError, TimeoutError) as exc:
         raise RAGInfrastructureError(f"Strands agent failed: {exc}") from exc
+    except Exception as exc:
+        err_name = type(exc).__name__
+        if "ModelThrottled" in err_name or "503" in str(exc) or "429" in str(exc):
+            raise BedrockThrottlingError(f"LLM rate-limited Strands agent: {exc}") from exc
+        if settings.llm_provider == "gemini":
+            raise AgentOrchestrationError(f"Gemini Strands agent error: {exc}") from exc
+        raise
 
     structured = getattr(result, "structured_output", None)
     if isinstance(structured, AnswerDraft):
@@ -582,7 +620,7 @@ def answer_job_question_agentic(
             grounding_mode="none",
         )
 
-    emb_provider = provider or BedrockEmbeddingProvider()
+    emb_provider = provider or create_embedding_provider()
     vec_store = store or QdrantEvidenceStore(
         expected_dimensions=emb_provider.dimensions,
         expected_embedding_model=emb_provider.model_id,
@@ -591,24 +629,32 @@ def answer_job_question_agentic(
     try:
         indexed_count = vec_store.count_points(job_id)
     except (VectorStoreError, CollectionConfigMismatchError) as exc:
+        if store is None:
+            vec_store.close()
         raise RAGInfrastructureError(f"Vector store unavailable: {exc}") from exc
 
     if indexed_count == 0:
+        if store is None:
+            vec_store.close()
         raise RAGNotIndexedError(
             f"Evidence for job '{job_id}' is not indexed in Qdrant yet."
         )
 
     if settings.rag_mode == "baseline" or not settings.enable_chat_agent:
-        return answer_job_question(
-            job_id=job_id,
-            question=cleaned_question,
-            current_time=current_time,
-            provider=emb_provider,
-            store=vec_store,
-            answer_generator=fallback_answer_generator,
-            s3_client=s3_client,
-            url_generator=url_generator,
-        )
+        try:
+            return answer_job_question(
+                job_id=job_id,
+                question=cleaned_question,
+                current_time=current_time,
+                provider=emb_provider,
+                store=vec_store,
+                answer_generator=fallback_answer_generator,
+                s3_client=s3_client,
+                url_generator=url_generator,
+            )
+        finally:
+            if store is None:
+                vec_store.close()
 
     ctx = AgentToolContext(
         job_id=job_id,
@@ -633,20 +679,41 @@ def answer_job_question_agentic(
     ) as exc:
         logger.warning("Strands agent fallback triggered for job=%s: %s", job_id, exc)
         if not allow_baseline_fallback:
+            if store is None:
+                vec_store.close()
             raise RAGInfrastructureError(str(exc)) from exc
         # Single bounded fallback to SS-06 baseline RAG
-        return answer_job_question(
-            job_id=job_id,
-            question=cleaned_question,
-            current_time=current_time,
-            provider=emb_provider,
-            store=vec_store,
-            answer_generator=fallback_answer_generator,
-            s3_client=s3_client,
-            url_generator=url_generator,
-        )
+        try:
+            return answer_job_question(
+                job_id=job_id,
+                question=cleaned_question,
+                current_time=current_time,
+                provider=emb_provider,
+                store=vec_store,
+                answer_generator=fallback_answer_generator,
+                s3_client=s3_client,
+                url_generator=url_generator,
+            )
+        finally:
+            if store is None:
+                vec_store.close()
     except (EmbeddingError, VectorStoreError, CollectionConfigMismatchError) as exc:
+        if store is None:
+            vec_store.close()
         raise RAGInfrastructureError(f"Retrieval failed during agent execution: {exc}") from exc
+    except Exception as exc:
+        if store is None:
+            vec_store.close()
+        msg = str(exc)
+        if "Operation not allowed" in msg or "AccessDeniedException" in msg:
+            raise RAGInfrastructureError(
+                "Amazon Bedrock inference is currently unavailable on this AWS account/region "
+                "(Operation not allowed). Use Sample Demo Mode to explore interactive Q&A."
+            ) from exc
+        raise
+    finally:
+        if store is None:
+            vec_store.close()
 
     # Strict server-side citation validation against authorized tool outputs
     validated_citations: list[CitationItem] = []

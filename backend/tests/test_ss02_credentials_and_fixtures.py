@@ -11,7 +11,7 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-from config import Settings  # noqa: E402
+from config import Settings, get_settings  # noqa: E402
 from main import app  # noqa: E402
 from schemas import KeyframeMetadata, TranscriptSegment  # noqa: E402
 from services.transcribe_service import group_transcribe_items_into_segments  # noqa: E402
@@ -97,17 +97,39 @@ def test_settings_no_credentials_or_botocore_error_returns_false():
         assert cfg_bad_profile.aws_configured() is False
 
 
-def test_health_and_demo_without_aws_credentials():
-    with TestClient(app) as client:
-        health = client.get("/api/health")
-        assert health.status_code == 200
-        data = health.json()
-        assert data["status"] == "ok"
-        assert data["aws_configured"] is False
+def test_health_and_demo_without_aws_credentials(monkeypatch, tmp_path):
+    for key in (
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_SESSION_TOKEN",
+        "AWS_PROFILE",
+        "S3_BUCKET_NAME",
+    ):
+        monkeypatch.delenv(key, raising=False)
+    get_settings.cache_clear()
+    offline_cfg = Settings(
+        _env_file=None,
+        AWS_ACCESS_KEY_ID="",
+        AWS_SECRET_ACCESS_KEY="",
+        S3_BUCKET_NAME="",
+        SQLITE_DB_PATH=str(tmp_path / "offline.db"),
+        TEMP_DIR=str(tmp_path / "tmp"),
+    )
+    with (
+        patch("main.get_settings", return_value=offline_cfg),
+        patch("config.boto3.Session", return_value=MagicMock(get_credentials=lambda: None)),
+    ):
+        with TestClient(app) as client:
+            health = client.get("/api/health")
+            assert health.status_code == 200
+            data = health.json()
+            assert data["status"] == "ok"
+            assert data["aws_configured"] is False
 
-        demo = client.get("/api/demo-recipe")
-        assert demo.status_code == 200
-        assert demo.json()["job_id"] == "demo-gajar-halwa"
+            demo = client.get("/api/demo-recipe")
+            assert demo.status_code == 200
+            assert demo.json()["job_id"] == "demo-gajar-halwa"
+    get_settings.cache_clear()
 
 
 def test_synthetic_fixtures_are_valid_and_complete():

@@ -98,7 +98,9 @@ def run_processing_pipeline(job_id: str) -> None:
 
         # Persist audio-only evidence now; SS-03 visual events will plug in here once merged.
         run_evidence_alignment_stage(job_id=job_id, segments=segments, visual_events=None)
-        if settings.qdrant_url and settings.aws_configured():
+        if (settings.qdrant_url or settings.qdrant_local_path) and (
+            settings.aws_configured() or settings.embedding_provider == "local_sentence_transformers"
+        ):
             run_evidence_indexing_stage(job_id=job_id)
 
         update_job_status(

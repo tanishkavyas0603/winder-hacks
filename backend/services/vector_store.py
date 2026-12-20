@@ -50,6 +50,7 @@ class QdrantEvidenceStore:
         qdrant_url: Optional[str] = None,
         api_key: Optional[str] = None,
         client: Optional[QdrantClient] = None,
+        local_path: Optional[str] = None,
     ) -> None:
         settings = get_settings()
         self.collection_name = collection_name or settings.qdrant_collection_name
@@ -58,13 +59,31 @@ class QdrantEvidenceStore:
             expected_embedding_model or settings.embedding_model_id
         )
         self.qdrant_url = qdrant_url or settings.qdrant_url
+        resolved_path = getattr(settings, "resolved_qdrant_local_path", None)
+        self.local_path = local_path or (
+            str(resolved_path)
+            if resolved_path and self.qdrant_url.strip().lower() in {"", "local"}
+            else None
+        )
         self.api_key = api_key if api_key is not None else (settings.qdrant_api_key or None)
         self._client = client
+
+    def close(self) -> None:
+        """Close the underlying QdrantClient if owned by this store (releases local disk lock)."""
+        if self._client is not None:
+            try:
+                self._client.close()
+            except Exception:
+                pass
+            self._client = None
 
     def _get_client(self) -> QdrantClient:
         if self._client is not None:
             return self._client
         try:
+            if self.local_path:
+                self._client = QdrantClient(path=self.local_path)
+                return self._client
             self._client = QdrantClient(
                 url=self.qdrant_url,
                 api_key=self.api_key,
@@ -72,8 +91,9 @@ class QdrantEvidenceStore:
             )
             return self._client
         except Exception as exc:
+            target = self.local_path or self.qdrant_url
             raise VectorStoreError(
-                f"Failed to initialize Qdrant client at '{self.qdrant_url}': {exc}"
+                f"Failed to initialize Qdrant client at '{target}': {exc}"
             ) from exc
 
     @staticmethod
