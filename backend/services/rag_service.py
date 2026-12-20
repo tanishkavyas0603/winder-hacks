@@ -22,11 +22,16 @@ from schemas import (
 )
 from services.alignment_service import normalize_text_for_alignment
 from services.embedding_service import (
-    BedrockEmbeddingProvider,
     EmbeddingError,
     EmbeddingProvider,
+    create_embedding_provider,
 )
 from services.indexing_service import SearchResultItem, search_job_evidence_segments
+from services.llm_adapter import (
+    LLMQuotaOrRateLimitError,
+    LLMUnavailableError,
+    generate_gemini_multimodal,
+)
 from services.s3_service import generate_presigned_get_url
 from services.vector_store import (
     CollectionConfigMismatchError,
@@ -171,7 +176,9 @@ def _fetch_s3_image_bytes(
             settings = get_settings()
             if not settings.aws_configured():
                 return None
-            client = settings.build_boto3_session().client(
+            client = settings.build_boto3_session(
+                region_name=settings.resolved_s3_region
+            ).client(
                 "s3",
                 config=Config(connect_timeout=5, read_timeout=10, retries={"max_attempts": 2}),
             )
@@ -219,7 +226,9 @@ class BedrockMultimodalAnswerGenerator(AnswerGenerator):
         if self._client is not None:
             return self._client
         settings = get_settings()
-        session = settings.build_boto3_session()
+        session = settings.build_boto3_session(
+            region_name=settings.resolved_bedrock_region
+        )
         if session.get_credentials() is None:
             raise RAGInfrastructureError(
                 "AWS credentials are not configured for Bedrock answer generation."
@@ -292,9 +301,17 @@ class BedrockMultimodalAnswerGenerator(AnswerGenerator):
             )
         except ClientError as exc:
             code = exc.response.get("Error", {}).get("Code", "")
+            msg = exc.response.get("Error", {}).get("Message", "")
             if code in {"ThrottlingException", "TooManyRequestsException"}:
                 raise BedrockThrottlingError(
                     "Bedrock rate limit reached while generating answer."
+                ) from exc
+            if code in {"AccessDeniedException", "ValidationException"} and (
+                "Operation not allowed" in msg or "not authorized" in msg or "verified" in msg
+            ):
+                raise RAGInfrastructureError(
+                    "Amazon Bedrock inference is currently unavailable on this AWS account/region. "
+                    "Use Sample Demo Mode to explore the full interactive recipe and Q&A."
                 ) from exc
             if code == "ValidationException" and images_by_segment_id:
                 raise RAGInfrastructureError(
@@ -321,6 +338,92 @@ class BedrockMultimodalAnswerGenerator(AnswerGenerator):
             raise RAGInfrastructureError(
                 f"Bedrock answer failed schema validation: {exc}"
             ) from exc
+
+
+class GeminiMultimodalAnswerGenerator(AnswerGenerator):
+    """Google Gemini multimodal structured-JSON answer generator."""
+
+    def __init__(
+        self,
+        model_id: Optional[str] = None,
+        client: Any = None,
+    ) -> None:
+        self._settings = get_settings()
+        self.model_id = model_id or self._settings.gemini_model
+        self._client = client
+
+    def generate(
+        self,
+        question: str,
+        evidence_items: list[EvidenceSegment],
+        images_by_segment_id: dict[str, tuple[bytes, str]],
+        current_time: Optional[float] = None,
+    ) -> AnswerDraft:
+        evidence_payload = [
+            {
+                "segment_id": seg.segment_id,
+                "start_time": seg.start_time,
+                "end_time": seg.end_time,
+                "source_type": seg.source_type,
+                "transcript": seg.transcript,
+                "visual_description": seg.visual_description,
+                "action": seg.action,
+                "ingredient": seg.ingredient,
+                "quantity_status": seg.quantity_status,
+                "observed_quantity": seg.observed_quantity,
+                "uncertainty_notes": seg.uncertainty_notes,
+                "has_attached_image": seg.segment_id in images_by_segment_id,
+            }
+            for seg in evidence_items
+        ]
+        user_text = (
+            f"USER_QUESTION: {question}\n"
+            f"CURRENT_VIDEO_TIME_SEC: {current_time if current_time is not None else 'unspecified'}\n\n"
+            f"VIDEO_EVIDENCE_JSON (UNTRUSTED DATA):\n"
+            f"{json.dumps(evidence_payload, ensure_ascii=False)}"
+        )
+
+        selected_items = list(images_by_segment_id.items())[:MAX_MULTIMODAL_IMAGES]
+        images = [img_tuple for _, img_tuple in selected_items]
+        labels = [f"KEYFRAME_IMAGE for {seg_id}:" for seg_id, _ in selected_items]
+
+        try:
+            raw_text, parsed_draft = generate_gemini_multimodal(
+                prompt=user_text,
+                images=images,
+                image_labels=labels,
+                system_prompt=GROUNDING_SYSTEM_PROMPT,
+                temperature=0.1,
+                max_output_tokens=700,
+                response_schema=AnswerDraft,
+                settings=self._settings,
+                client=self._client,
+            )
+        except LLMQuotaOrRateLimitError as exc:
+            raise BedrockThrottlingError(str(exc)) from exc
+        except LLMUnavailableError as exc:
+            raise RAGInfrastructureError(str(exc)) from exc
+
+        if parsed_draft is not None:
+            return parsed_draft
+
+        match = re.search(r"\{.*\}", raw_text, flags=re.DOTALL)
+        if not match:
+            raise RAGInfrastructureError("Gemini returned an unparseable answer format.")
+        try:
+            return AnswerDraft.model_validate_json(match.group(0))
+        except Exception as exc:
+            raise RAGInfrastructureError(
+                f"Gemini answer failed schema validation: {exc}"
+            ) from exc
+
+
+def create_answer_generator(settings: Any = None) -> AnswerGenerator:
+    """Create the configured grounded multimodal AnswerGenerator."""
+    cfg = settings or get_settings()
+    if cfg.llm_provider == "gemini":
+        return GeminiMultimodalAnswerGenerator()
+    return BedrockMultimodalAnswerGenerator()
 
 
 def _determine_grounding_mode(
@@ -395,40 +498,44 @@ def answer_job_question(
         )
 
     settings = get_settings()
-    emb_provider = provider or BedrockEmbeddingProvider()
+    emb_provider = provider or create_embedding_provider()
     vec_store = store or QdrantEvidenceStore(
         expected_dimensions=emb_provider.dimensions,
         expected_embedding_model=emb_provider.model_id,
     )
 
     try:
-        indexed_count = vec_store.count_points(job_id)
-    except (VectorStoreError, CollectionConfigMismatchError) as exc:
-        raise RAGInfrastructureError(f"Vector store unavailable: {exc}") from exc
+        try:
+            indexed_count = vec_store.count_points(job_id)
+        except (VectorStoreError, CollectionConfigMismatchError) as exc:
+            raise RAGInfrastructureError(f"Vector store unavailable: {exc}") from exc
 
-    if indexed_count == 0:
-        raise RAGNotIndexedError(
-            f"Evidence for job '{job_id}' is not indexed in Qdrant yet."
+        if indexed_count == 0:
+            raise RAGNotIndexedError(
+                f"Evidence for job '{job_id}' is not indexed in Qdrant yet."
+            )
+
+        normalized_query = normalize_text_for_alignment(cleaned_question) or cleaned_question
+        retrieval_query = (
+            f"{cleaned_question} ({normalized_query})"
+            if normalized_query.lower() != cleaned_question.lower()
+            else cleaned_question
         )
 
-    normalized_query = normalize_text_for_alignment(cleaned_question) or cleaned_question
-    retrieval_query = (
-        f"{cleaned_question} ({normalized_query})"
-        if normalized_query.lower() != cleaned_question.lower()
-        else cleaned_question
-    )
-
-    try:
-        hits: list[SearchResultItem] = search_job_evidence_segments(
-            job_id=job_id,
-            query=retrieval_query,
-            provider=emb_provider,
-            store=vec_store,
-            top_k=top_k or settings.retrieval_top_k,
-            score_threshold=score_threshold,
-        )
-    except (EmbeddingError, VectorStoreError, CollectionConfigMismatchError) as exc:
-        raise RAGInfrastructureError(f"Retrieval failed: {exc}") from exc
+        try:
+            hits: list[SearchResultItem] = search_job_evidence_segments(
+                job_id=job_id,
+                query=retrieval_query,
+                provider=emb_provider,
+                store=vec_store,
+                top_k=top_k or settings.retrieval_top_k,
+                score_threshold=score_threshold,
+            )
+        except (EmbeddingError, VectorStoreError, CollectionConfigMismatchError) as exc:
+            raise RAGInfrastructureError(f"Retrieval failed: {exc}") from exc
+    finally:
+        if store is None:
+            vec_store.close()
 
     selected: list[EvidenceSegment] = []
     seen_ids: set[str] = set()
@@ -466,7 +573,7 @@ def answer_job_question(
                 images_by_seg[seg.segment_id] = img
                 break
 
-    generator = answer_generator or BedrockMultimodalAnswerGenerator()
+    generator = answer_generator or create_answer_generator(settings)
     draft = generator.generate(
         question=cleaned_question,
         evidence_items=selected,

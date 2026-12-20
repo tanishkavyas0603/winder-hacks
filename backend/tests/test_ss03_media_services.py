@@ -96,6 +96,7 @@ def test_s3_default_credential_chain_and_ttl_clamping(monkeypatch, tmp_path):
 
 
 def test_transcribe_language_normalization_and_failure_handling(monkeypatch, tmp_path):
+    monkeypatch.setenv("TRANSCRIBE_PROVIDER", "aws")
     monkeypatch.setenv("S3_BUCKET_NAME", "snow-sage-private-test")
     monkeypatch.setenv("SQLITE_DB_PATH", str(tmp_path / "test.db"))
     monkeypatch.setenv("TEMP_DIR", str(tmp_path / "tmp"))

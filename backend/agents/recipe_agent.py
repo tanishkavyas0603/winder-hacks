@@ -10,11 +10,16 @@ from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 from pydantic import ValidationError
 from strands import Agent, tool
-from strands.models import BedrockModel
 
 from config import get_settings
 from db import load_keyframes, load_transcript_segments
 from schemas import RecipeOutput
+from services.llm_adapter import (
+    LLMQuotaOrRateLimitError,
+    LLMUnavailableError,
+    build_strands_model,
+    generate_gemini_multimodal,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -78,7 +83,7 @@ def get_transcript_segments(job_id: str) -> str:
 
 @tool
 def inspect_keyframe(frame_path_or_url: str, spoken_context: str) -> str:
-    """Inspect a cooking video keyframe with Amazon Bedrock multimodal vision to describe the visual state and estimate quantities."""
+    """Inspect a cooking video keyframe with configured multimodal vision (Gemini or Bedrock) to describe the visual state and estimate quantities."""
     settings = get_settings()
     try:
         image_bytes, img_format = _load_image_bytes_and_format(frame_path_or_url)
@@ -92,10 +97,6 @@ def inspect_keyframe(frame_path_or_url: str, spoken_context: str) -> str:
             }
         )
 
-    bedrock = settings.build_boto3_session().client(
-        "bedrock-runtime",
-        config=Config(retries={"max_attempts": 3}),
-    )
     vision_prompt = (
         "You are inspecting a frame from a home-cooking video.\n"
         f"Spoken Hinglish context at this moment: \"{spoken_context}\"\n\n"
@@ -105,6 +106,38 @@ def inspect_keyframe(frame_path_or_url: str, spoken_context: str) -> str:
         "- estimated_quantity: concrete practical kitchen estimate (e.g., '~2 tbsp ghee', '~1/2 tsp turmeric') ONLY if visually inferable; otherwise 'Unconfirmed (pour/amount not clearly measurable)'.\n"
         "- confidence: 'high', 'medium', or 'low'.\n"
         "- beginner_visual_cue: one clear sentence telling a beginner what to look for in their pan."
+    )
+
+    if settings.llm_provider == "gemini":
+        try:
+            logger.info(
+                "Calling Gemini multimodal vision (%s) for context='%s'",
+                settings.gemini_model,
+                spoken_context[:60],
+            )
+            text_out, _ = generate_gemini_multimodal(
+                prompt=vision_prompt,
+                images=[(image_bytes, img_format)],
+                temperature=0.1,
+                max_output_tokens=500,
+                settings=settings,
+            )
+            return text_out or "No visual observation returned."
+        except (LLMQuotaOrRateLimitError, LLMUnavailableError, Exception) as exc:
+            logger.exception("Gemini vision call failed")
+            return json.dumps(
+                {
+                    "error": f"Gemini vision call failed: {exc}",
+                    "visual_state": "Vision inspection unavailable",
+                    "confidence": "low",
+                }
+            )
+
+    bedrock = settings.build_boto3_session(
+        region_name=settings.resolved_bedrock_region
+    ).client(
+        "bedrock-runtime",
+        config=Config(retries={"max_attempts": 3}),
     )
 
     try:
@@ -189,20 +222,79 @@ def _attach_nearest_keyframe_urls(job_id: str, recipe: RecipeOutput) -> RecipeOu
     return recipe
 
 
+def _synthesize_recipe_with_gemini_direct(job_id: str, settings: Any) -> RecipeOutput:
+    """Direct multimodal Gemini fallback passing Hinglish transcript, timestamps, and keyframe images."""
+    segments = load_transcript_segments(job_id)
+    keyframes = load_keyframes(job_id)
+
+    selected_kfs = keyframes[:8]
+    images: list[tuple[bytes, str]] = []
+    labels: list[str] = []
+    for kf in selected_kfs:
+        source = kf.local_path or kf.frame_url
+        if not source:
+            continue
+        try:
+            img_bytes, img_fmt = _load_image_bytes_and_format(source)
+            images.append((img_bytes, img_fmt))
+            labels.append(
+                f"KEYFRAME frame_index={kf.frame_index} timestamp={kf.timestamp:.2f}s url={kf.frame_url}:"
+            )
+        except Exception as exc:
+            logger.warning("Skipping inaccessible keyframe for direct Gemini call: %s", exc)
+
+    transcript_payload = [seg.model_dump() for seg in segments]
+    keyframe_payload = [
+        {
+            "frame_index": kf.frame_index,
+            "timestamp": kf.timestamp,
+            "segment_index": kf.segment_index,
+            "trigger_reason": kf.trigger_reason,
+            "frame_url": kf.frame_url,
+        }
+        for kf in keyframes
+    ]
+    prompt = (
+        f"Synthesize a calibrated, beginner-friendly structured RecipeOutput JSON for job_id='{job_id}'.\n"
+        "Preserve all timestamps accurately, never fabricate exact quantities when visuals/speech are ambiguous, "
+        "and attach each step's matching `keyframe_url` from KEYFRAMES.\n\n"
+        f"HINGLISH_TRANSCRIPT_SEGMENTS:\n{json.dumps(transcript_payload, ensure_ascii=False)}\n\n"
+        f"KEYFRAMES:\n{json.dumps(keyframe_payload, ensure_ascii=False)}"
+    )
+    raw_text, parsed = generate_gemini_multimodal(
+        prompt=prompt,
+        images=images,
+        image_labels=labels,
+        system_prompt=SYSTEM_PROMPT,
+        temperature=0.2,
+        max_output_tokens=2048,
+        response_schema=RecipeOutput,
+        settings=settings,
+    )
+    if parsed is not None:
+        return parsed
+    match = re.search(r"\{.*\}", raw_text, flags=re.DOTALL)
+    if not match:
+        raise RuntimeError(
+            f"Gemini did not return structured RecipeOutput: {raw_text[:300]}"
+        )
+    return RecipeOutput.model_validate_json(match.group(0))
+
+
 def synthesize_recipe_with_agent(job_id: str) -> RecipeOutput:
     """Run the Strands Agent over transcript segments and keyframes to produce RecipeOutput."""
     settings = get_settings()
-    if not settings.aws_configured():
+    if settings.llm_provider == "gemini":
+        if not settings.gemini_configured():
+            raise RuntimeError(
+                "GEMINI_API_KEY and GEMINI_MODEL must be configured when LLM_PROVIDER=gemini."
+            )
+    elif not settings.aws_configured():
         raise RuntimeError(
             "AWS credentials or S3_BUCKET_NAME are not configured."
         )
 
-    boto_session = settings.build_boto3_session()
-    model = BedrockModel(
-        boto_session=boto_session,
-        model_id=settings.bedrock_model_id,
-        temperature=0.2,
-    )
+    model = build_strands_model(settings, temperature=0.2)
 
     agent = Agent(
         model=model,
@@ -220,11 +312,39 @@ def synthesize_recipe_with_agent(job_id: str) -> RecipeOutput:
     )
 
     logger.info(
-        "Invoking Strands RecipeAgent for job_id=%s with model=%s",
+        "Invoking Strands RecipeAgent for job_id=%s with provider=%s model=%s",
         job_id,
-        settings.bedrock_model_id,
+        settings.llm_provider,
+        settings.active_llm_model_id,
     )
-    result = agent(prompt)
+    try:
+        result = agent(prompt)
+    except (BotoCoreError, ClientError) as exc:
+        msg = str(exc)
+        if "Operation not allowed" in msg or "AccessDeniedException" in msg or "verified" in msg:
+            raise RuntimeError(
+                "Amazon Bedrock model inference is currently unavailable on this AWS account/region "
+                "(Operation not allowed). Transcript, keyframes, and evidence were preserved; "
+                "use Sample Demo Mode to explore a complete interactive recipe."
+            ) from exc
+        raise
+    except Exception as exc:
+        msg = str(exc)
+        if settings.llm_provider == "gemini":
+            logger.warning(
+                "Strands Gemini RecipeAgent failed for job_id=%s (%s); using direct multimodal structured Gemini pass.",
+                job_id,
+                exc,
+            )
+            recipe = _synthesize_recipe_with_gemini_direct(job_id, settings)
+            return _attach_nearest_keyframe_urls(job_id, recipe)
+        if "Operation not allowed" in msg or "AccessDeniedException" in msg:
+            raise RuntimeError(
+                "Amazon Bedrock model inference is currently unavailable on this AWS account/region "
+                "(Operation not allowed). Transcript, keyframes, and evidence were preserved; "
+                "use Sample Demo Mode to explore a complete interactive recipe."
+            ) from exc
+        raise
 
     recipe: RecipeOutput | None = None
     structured = getattr(result, "structured_output", None)
@@ -236,6 +356,9 @@ def synthesize_recipe_with_agent(job_id: str) -> RecipeOutput:
         raw_text = str(result).strip()
         match = re.search(r"\{.*\}", raw_text, flags=re.DOTALL)
         if not match:
+            if settings.llm_provider == "gemini":
+                recipe = _synthesize_recipe_with_gemini_direct(job_id, settings)
+                return _attach_nearest_keyframe_urls(job_id, recipe)
             raise RuntimeError(
                 f"Strands Agent did not return structured RecipeOutput: {raw_text[:300]}"
             )

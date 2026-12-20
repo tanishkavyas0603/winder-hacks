@@ -16,8 +16,8 @@ logger = logging.getLogger(__name__)
 MAX_VIDEO_UPLOAD_BYTES = 200 * 1024 * 1024  # 200 MB MVP limit
 MIN_PRESIGNED_TTL_SEC = 60
 MAX_PRESIGNED_TTL_SEC = 3600
-ALLOWED_VIDEO_EXTENSIONS = {".mp4"}
-ALLOWED_VIDEO_CONTENT_TYPES = {"video/mp4"}
+ALLOWED_VIDEO_EXTENSIONS = {".mp4", ".mov", ".webm"}
+ALLOWED_VIDEO_CONTENT_TYPES = {"video/mp4", "video/quicktime", "video/webm"}
 
 
 def _clamp_ttl(expires_in: int) -> int:
@@ -96,12 +96,34 @@ def validate_s3_key(s3_key: str, expected_prefix: Optional[str] = None) -> str:
     return normalized
 
 
-def get_boto3_client(service_name: str, require_bucket: bool = True):
-    """Build a bounded Boto3 client using static keys if set, else default SDK chain."""
+def resolve_service_region(service_name: str, settings_obj: object | None = None) -> str:
+    """Resolve the configured AWS region for a given service with fallback to AWS_REGION."""
+    cfg = settings_obj or get_settings()
+    svc = (service_name or "").lower()
+    if svc == "s3":
+        return getattr(cfg, "s3_region", "") or getattr(cfg, "aws_region", "ap-southeast-2")
+    if svc == "transcribe":
+        return (
+            getattr(cfg, "transcribe_region", "")
+            or getattr(cfg, "s3_region", "")
+            or getattr(cfg, "aws_region", "ap-southeast-2")
+        )
+    if svc in {"bedrock", "bedrock-runtime"}:
+        return getattr(cfg, "bedrock_region", "") or getattr(cfg, "aws_region", "us-west-2")
+    return getattr(cfg, "aws_region", "ap-southeast-2")
+
+
+def get_boto3_client(
+    service_name: str,
+    require_bucket: bool = True,
+    region_name: Optional[str] = None,
+):
+    """Build a bounded Boto3 client using static keys, AWS_PROFILE, or default SDK chain."""
     settings = get_settings()
     if require_bucket and not settings.s3_bucket_name:
         raise RuntimeError("S3_BUCKET_NAME is not configured.")
 
+    target_region = region_name or resolve_service_region(service_name, settings)
     boto_config = Config(
         signature_version="s3v4",
         connect_timeout=10,
@@ -110,15 +132,21 @@ def get_boto3_client(service_name: str, require_bucket: bool = True):
     )
 
     if settings.aws_access_key_id and settings.aws_secret_access_key:
-        return boto3.client(
-            service_name,
-            region_name=settings.aws_region,
-            aws_access_key_id=settings.aws_access_key_id,
-            aws_secret_access_key=settings.aws_secret_access_key,
-            config=boto_config,
-        )
+        client_kwargs: dict[str, object] = {
+            "region_name": target_region,
+            "aws_access_key_id": settings.aws_access_key_id,
+            "aws_secret_access_key": settings.aws_secret_access_key,
+            "config": boto_config,
+        }
+        if getattr(settings, "aws_session_token", ""):
+            client_kwargs["aws_session_token"] = settings.aws_session_token
+        return boto3.client(service_name, **client_kwargs)
 
-    session = boto3.Session(region_name=settings.aws_region)
+    session_kwargs: dict[str, str] = {"region_name": target_region}
+    if getattr(settings, "aws_profile", ""):
+        session_kwargs["profile_name"] = settings.aws_profile
+
+    session = boto3.Session(**session_kwargs)
     if session.get_credentials() is None:
         raise RuntimeError(
             "AWS credentials not found in .env or default Boto3 credential chain."

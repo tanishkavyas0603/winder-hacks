@@ -137,7 +137,9 @@ class BedrockEmbeddingProvider(EmbeddingProvider):
         if self._client is not None:
             return self._client
         settings = get_settings()
-        session = settings.build_boto3_session()
+        session = settings.build_boto3_session(
+            region_name=settings.resolved_embedding_region
+        )
         if session.get_credentials() is None:
             raise EmbeddingError(
                 "AWS credentials are not configured for Bedrock embeddings."
@@ -223,6 +225,54 @@ class BedrockEmbeddingProvider(EmbeddingProvider):
                 raise EmbeddingError(f"Bedrock embedding failed: {exc}") from exc
 
         raise EmbeddingError(f"Bedrock embedding failed after retries: {last_exc}")
+
+
+class LocalSentenceTransformerEmbeddingProvider(EmbeddingProvider):
+    """Explicit opt-in local multilingual sentence-transformers fallback (384-dim)."""
+
+    def __init__(
+        self,
+        model_id: Optional[str] = None,
+        dimensions: Optional[int] = None,
+        model_instance: Any = None,
+    ) -> None:
+        settings = get_settings()
+        self.model_id = (
+            model_id
+            or settings.embedding_model_id
+            or "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        self.dimensions = dimensions or settings.embedding_dimensions or 384
+        self._model = model_instance
+
+    def _get_model(self) -> Any:
+        if self._model is not None:
+            return self._model
+        try:
+            from sentence_transformers import SentenceTransformer
+        except ImportError as exc:
+            raise EmbeddingError(
+                "EMBEDDING_PROVIDER='local_sentence_transformers' requires 'sentence-transformers'."
+            ) from exc
+        self._model = SentenceTransformer(self.model_id, device="cpu")
+        return self._model
+
+    def embed_text(self, text: str) -> list[float]:
+        cleaned = (text or "").strip()
+        if not cleaned:
+            raise ValueError("Cannot generate embedding for empty text.")
+        model = self._get_model()
+        raw = model.encode(cleaned, normalize_embeddings=True)
+        vec = raw.tolist() if hasattr(raw, "tolist") else list(raw)
+        return validate_embedding_vector(vec, self.dimensions)
+
+
+def create_embedding_provider() -> EmbeddingProvider:
+    """Instantiate the explicitly configured embedding provider without silent substitution."""
+    settings = get_settings()
+    if settings.embedding_provider == "local_sentence_transformers":
+        return LocalSentenceTransformerEmbeddingProvider()
+    return BedrockEmbeddingProvider()
 
 
 class DeterministicTestEmbeddingProvider(EmbeddingProvider):

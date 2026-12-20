@@ -53,7 +53,20 @@ async def lifespan(_app: FastAPI):
     settings = get_settings()
     settings.ensure_directories()
     init_db()
-    logger.info("Andaaz Se backend initialized (region=%s)", settings.aws_region)
+    if settings.resolved_qdrant_local_path and settings.qdrant_url.strip().lower() in {"", "local"}:
+        from services.embedding_service import create_embedding_provider
+        from services.vector_store import QdrantEvidenceStore
+
+        emb = create_embedding_provider()
+        q_store = QdrantEvidenceStore(
+            expected_dimensions=emb.dimensions,
+            expected_embedding_model=emb.model_id,
+        )
+        try:
+            q_store.ensure_collection()
+        finally:
+            q_store.close()
+    logger.info("Snow Sage backend initialized (region=%s)", settings.resolved_s3_region)
     yield
 
 
@@ -94,8 +107,11 @@ def health_check():
     return {
         "status": "ok",
         "aws_configured": cfg.aws_configured(),
-        "region": cfg.aws_region,
+        "region": cfg.resolved_s3_region,
         "bedrock_model_id": cfg.bedrock_model_id,
+        "llm_provider": cfg.llm_provider,
+        "llm_model": cfg.active_llm_model_id,
+        "gemini_configured": cfg.gemini_configured(),
     }
 
 
